@@ -140,7 +140,9 @@
     "smol-toml": "1.9.1",
     "re2js": "2.8.7",
     "glob@>=9": "14.0.6",
-    "minimatch@>=9": "11.0.9"
+    "minimatch@>=9": "11.0.10",
+    "cross-spawn@>=7": "7.1.2",
+    "ws@>=8": "8.23.1"
   },
   "pnpm": {
     "overrides": {
@@ -151,7 +153,9 @@
       "smol-toml": "1.9.1",
       "re2js": "2.8.7",
       "glob@>=9": "14.0.6",
-      "minimatch@>=9": "11.0.9"
+      "minimatch@>=9": "11.0.10",
+      "cross-spawn@>=7": "7.1.2",
+      "ws@>=8": "8.23.1"
     }
   },
   "peerDependencies": {

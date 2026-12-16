@@ -244,11 +244,11 @@ flowchart LR
 
 Mermaid 12 targets ES2024 and Safari 17.4 or newer. Hosts supporting older
 browsers must provide appropriate transpilation or polyfills and verify their
-browser matrix. Development requires Node.js 22.12 or newer; `.nvmrc` pins the
-tested runtime.
+browser matrix.
 
 ## Development verification
 
+Use the Node.js version pinned in `.nvmrc` for development and CI.
 Run `npm test` for unit tests and `npm run test:package` for distribution checks.
 The package check rebuilds the library before testing both exported stylesheets,
 scroll-control visibility and accessibility rules, and bundled math fonts.

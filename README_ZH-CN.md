@@ -62,10 +62,10 @@ function App() {
 ```
 
 渲染器会为内容为空的 `i[data-lucide]` 标签填入装饰性 SVG，支持
-[40 个图标](src/components/ContentRender/sandbox-icons.ts)。
+[40 个图标](https://github.com/ai-shifu/markdown-flow-ui/blob/4eda56fcab26bfc68125d9524e4a65121201a0b4/src/components/ContentRender/sandbox-icons.ts)。
 图标名不在列表内或标签已有内容时，渲染器保留原样。
 短语可用 `data-mf-mark="underline"` 加下划线，简短的数值可用
-`data-mf-mark="circle"` 圈出。为实线 SVG 路径加上 `data-mf-draw` 即可沿路径描画一次。虚线保留原有的线型和偏移量。
+`data-mf-mark="circle"` 圈出。为实线 SVG `<path>` 元素加上 `data-mf-draw` 即可沿路径描画一次。虚线保留原有的线型和偏移量。
 
 沙箱内可直接使用 `RoughNotation` 和 `gsap`。DrawSVGPlugin、MotionPathPlugin
 和 MorphSVGPlugin 已注册。自定义动效时请遵循学员的 `prefers-reduced-motion` 设置。

@@ -47,6 +47,9 @@ export function prepareSandboxVisuals(container: HTMLElement): () => void {
       .matches;
     if (target.localName === "path") {
       if (win.gsap && !reduced) {
+        // DrawSVG treats the first dash as the full length of a dashed stroke.
+        const pattern = win.getComputedStyle(target).strokeDasharray;
+        if (pattern && pattern !== "none") return;
         tweens.push(
           win.gsap.from(target, {
             drawSVG: 0,

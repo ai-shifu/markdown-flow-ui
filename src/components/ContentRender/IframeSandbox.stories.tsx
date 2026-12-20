@@ -581,3 +581,37 @@ export const VisualBlackboard: Story = {
   args: { content: visualLesson, mode: "blackboard", enableScaling: true },
   play: ({ canvasElement }) => expectVisualLesson(canvasElement),
 };
+
+export const DashedConnectors: Story = {
+  args: {
+    content: `<svg width="220" height="68" stroke="currentColor" stroke-width="3">
+      <g stroke-dasharray="5 3" stroke-dashoffset="2">
+        <path id="dashed" data-mf-draw d="M10 14 H210"/>
+      </g>
+      <path id="solid" data-mf-draw d="M10 46 H210"/>
+    </svg>`,
+  },
+  play: async ({ canvasElement }) => {
+    const doc = await waitFor(
+      () => {
+        const doc = canvasElement.querySelector("iframe")?.contentDocument;
+        const solid = doc?.querySelector<SVGPathElement>("#solid");
+        expect(solid).toBeTruthy();
+        const win = doc!.defaultView as Window & {
+          gsap: typeof import("gsap").gsap;
+        };
+        if (!win.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+          expect(solid!.style.strokeDasharray).toBeTruthy();
+          expect(win.gsap.isTweening(solid!)).toBe(false);
+        }
+        return doc!;
+      },
+      { timeout: 5000 }
+    );
+    const style = doc.defaultView!.getComputedStyle(
+      doc.querySelector("#dashed")!
+    );
+    expect(style.strokeDasharray).toBe("5px, 3px");
+    expect(style.strokeDashoffset).toBe("2px");
+  },
+};

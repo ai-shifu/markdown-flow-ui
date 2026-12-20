@@ -156,3 +156,35 @@ it("prepares a marked phrase without an icon or lesson script", async () => {
   expect(prepare).toHaveBeenCalledOnce();
   expect(screen.getByText("Read")).toBeTruthy();
 });
+
+it.each([false, true])(
+  "preserves the order of interleaved styles and scripts (toolkit: %s)",
+  async (needsToolkit) => {
+    const visualsReady = Promise.resolve(() => () => {});
+    const html = `<p id="example">Lesson</p>
+      <style>#example { width: 20px; }</style>
+      <script data-measure>
+        ${needsToolkit ? "void window.gsap;" : ""}
+        document.currentScript.dataset.measure = getComputedStyle(document.querySelector("#example")).width;
+      </script>
+      <style>#example { width: 40px; }</style>
+      <script data-measure>
+        document.currentScript.dataset.measure = getComputedStyle(document.querySelector("#example")).width;
+      </script>`;
+    const { rerender } = render(
+      <SandboxApp html={html} visualsReady={visualsReady} />
+    );
+    const firstWidth = getComputedStyle(screen.getByText("Lesson")).width;
+    if (needsToolkit)
+      await act(async () => {
+        await visualsReady;
+      });
+    expect(firstWidth).toBe(needsToolkit ? "20px" : "40px");
+    const measurements = Array.from(
+      document.querySelectorAll<HTMLScriptElement>("script[data-measure]"),
+      (script) => script.dataset.measure
+    );
+    expect(measurements).toEqual(["20px", "40px"]);
+    rerender(<SandboxApp html="" />);
+  }
+);

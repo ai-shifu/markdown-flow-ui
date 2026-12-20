@@ -281,14 +281,19 @@ const SandboxApp: React.FC<SandboxAppProps & { hasPendingHtml?: boolean }> = ({
       });
     }
 
-    // Paint static content immediately, even on slow networks or a failed vendor import.
-    const scripts: HTMLScriptElement[] = [];
+    // Apply leading styles immediately. Later styles must not change the
+    // layout seen by an earlier script while the toolkit loads.
+    const appendStyle = (node: HTMLElement) => {
+      doc.head?.appendChild(node);
+      appendedStylesRef.current.push(node as HTMLStyleElement);
+    };
+    const pendingResources: HTMLElement[] = [];
     resourceQueue.forEach((node) => {
-      if (node.tagName.toLowerCase() === "style") {
-        doc.head?.appendChild(node);
-        appendedStylesRef.current.push(node as HTMLStyleElement);
-      } else if (shouldExecuteScripts) {
-        scripts.push(node as HTMLScriptElement);
+      if (node.localName === "script" && !shouldExecuteScripts) return;
+      if (node.localName === "style" && !pendingResources.length) {
+        appendStyle(node);
+      } else {
+        pendingResources.push(node);
       }
     });
 
@@ -297,7 +302,9 @@ const SandboxApp: React.FC<SandboxAppProps & { hasPendingHtml?: boolean }> = ({
     const activate = (prepare?: (root: HTMLElement) => () => void) => {
       if (cancelled) return;
       disposeVisuals = prepare?.(container);
-      scripts.forEach((scriptNode) => {
+      pendingResources.forEach((node) => {
+        if (node.localName === "style") return appendStyle(node);
+        const scriptNode = node as HTMLScriptElement;
         const scriptText = scriptNode.textContent || "";
         const shouldValidate = !scriptNode.src;
 
@@ -331,10 +338,12 @@ const SandboxApp: React.FC<SandboxAppProps & { hasPendingHtml?: boolean }> = ({
       container.querySelector(
         "i[data-lucide], span[data-mf-mark], svg path[data-mf-draw]"
       ) ||
-      scripts.some((script) =>
-        /\b(?:gsap|RoughNotation|DrawSVGPlugin|MotionPathPlugin|MorphSVGPlugin)\b/.test(
-          script.textContent || ""
-        )
+      pendingResources.some(
+        (script) =>
+          script.localName === "script" &&
+          /\b(?:gsap|RoughNotation|DrawSVGPlugin|MotionPathPlugin|MorphSVGPlugin)\b/.test(
+            script.textContent || ""
+          )
       );
     if (visualsReady && needsToolkit) {
       void visualsReady.then(activate);

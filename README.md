@@ -111,6 +111,29 @@ for a short value or `data-mf-mark="underline"` for a phrase. Add
 `data-mf-draw` to an SVG `<path>` with a solid stroke to trace it once. Dashed
 paths retain their original pattern and offset.
 
+Use `data-mf-motion` on the objects that explain the change. The renderer
+waits for the frame to come into view and briefly settle. The final layout
+is the authored HTML. Reduced motion skips these effects.
+
+| Value      | Apply to                           | Motion                                          |
+| ---------- | ---------------------------------- | ----------------------------------------------- |
+| `compare`  | Parent of two or more panels       | Direct children enter from alternating sides    |
+| `sequence` | Row of pieces or steps             | Direct children land in order                   |
+| `bar`      | Filled portion of a horizontal bar | Grows from the start edge to its authored width |
+| `pop`      | A new inline-block or block item   | Rises and settles into place                    |
+
+```html
+<div data-mf-motion="sequence" style="display:flex; gap:1em">
+  <span>Read</span>
+  <span>Compare</span>
+  <span>Choose</span>
+</div>
+```
+
+For an interactive update, insert a new marked fill or item at each step.
+Leave the controls and stationary labels outside the group. Keep the final
+state in the HTML so it remains readable if animation is unavailable.
+
 For custom effects, the iframe provides `RoughNotation` and `gsap` with
 DrawSVGPlugin, MotionPathPlugin and MorphSVGPlugin registered. Respect
 `prefers-reduced-motion` in custom scripts.

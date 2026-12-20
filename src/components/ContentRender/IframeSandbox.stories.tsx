@@ -615,3 +615,99 @@ export const DashedConnectors: Story = {
     expect(style.strokeDashoffset).toBe("2px");
   },
 };
+
+export const VisibleMotion: Story = {
+  args: {
+    content: `<div style="padding:24px">
+      <div data-mf-motion="compare" style="display:flex;gap:12px">
+        <div style="background:#d1fae5;padding:18px">First choice</div>
+        <div style="background:#dbeafe;padding:18px">Second choice</div>
+      </div>
+      <div id="track" style="margin:16px 0;width:200px;background:#eee">
+        <div data-mf-motion="bar" style="width:40%;height:14px;background:teal"></div>
+      </div>
+      <button>Next prediction</button>
+    </div>
+    <script>
+      document.querySelector('button').onclick = () => {
+        const bar = document.querySelector('#track > div');
+        const next = bar.cloneNode();
+        next.style.width = '75%';
+        bar.replaceWith(next);
+      };
+    </script>`,
+  },
+  play: async ({ canvasElement }) => {
+    const doc = await waitFor(
+      () => {
+        const doc = canvasElement.querySelector("iframe")?.contentDocument;
+        expect(doc?.querySelector("button")?.onclick).toBeTruthy();
+        return doc!;
+      },
+      { timeout: 5000 }
+    );
+    const win = doc.defaultView!;
+    const reduced = win.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const [first, second] = doc.querySelectorAll<HTMLElement>(
+      '[data-mf-motion="compare"] > div'
+    );
+    const bar = doc.querySelector<HTMLElement>("#track > div")!;
+    const bounds = () =>
+      [first, second].map((el) => [el.offsetLeft, el.offsetWidth]);
+    const layout = bounds();
+    if (!reduced) {
+      await waitFor(
+        () => {
+          const a = win.getComputedStyle(first);
+          const b = win.getComputedStyle(second);
+          // Opposing start poses alone would not prove the stagger is running.
+          expect(Number(a.opacity)).toBeGreaterThan(Number(b.opacity) + 0.1);
+          expect(Number(a.opacity)).toBeLessThan(1);
+          expect(
+            first
+              .getAnimations()
+              .some((effect) => effect.playState === "running")
+          ).toBe(true);
+        },
+        { timeout: 3500 }
+      );
+    }
+    await waitFor(
+      () => {
+        expect(
+          [first, second, bar].flatMap((el) => el.getAnimations())
+        ).toHaveLength(0);
+        expect(bar.getBoundingClientRect().width).toBeCloseTo(80, 0);
+      },
+      { timeout: 3500 }
+    );
+    expect(bounds()).toEqual(layout);
+    for (const item of [first, second]) {
+      expect(win.getComputedStyle(item).opacity).toBe("1");
+      expect(item.getBoundingClientRect().width).toBeCloseTo(
+        item.offsetWidth,
+        0
+      );
+    }
+    await userEvent.click(doc.querySelector("button")!);
+    const next = doc.querySelector<HTMLElement>("#track > div")!;
+    expect(next).not.toBe(bar);
+    if (!reduced) {
+      await waitFor(
+        () => {
+          const width = next.getBoundingClientRect().width;
+          expect(width).toBeGreaterThan(10);
+          expect(width).toBeLessThan(140);
+        },
+        { timeout: 3500 }
+      );
+    }
+    await waitFor(
+      () => {
+        expect(next.getBoundingClientRect().width).toBeCloseTo(150, 0);
+        expect(next.getAnimations()).toHaveLength(0);
+      },
+      { timeout: 3500 }
+    );
+  },
+};

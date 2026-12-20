@@ -6,6 +6,7 @@ import {
   type MarkdownFlowLocale,
 } from "../../lib/locale";
 import { getContentRenderLocaleTexts } from "./contentRenderI18n";
+import { watchSandboxMotion } from "./sandbox-motion";
 import type { ScalingWindow } from "./utils/iframe-scaling";
 import {
   isAnchorElement,
@@ -297,6 +298,9 @@ const SandboxApp: React.FC<SandboxAppProps & { hasPendingHtml?: boolean }> = ({
       }
     });
 
+    const stopMotion = html.includes("data-mf-motion")
+      ? watchSandboxMotion(container)
+      : undefined;
     let cancelled = false;
     let disposeVisuals: (() => void) | undefined;
     const activate = (prepare?: (root: HTMLElement) => () => void) => {
@@ -353,6 +357,7 @@ const SandboxApp: React.FC<SandboxAppProps & { hasPendingHtml?: boolean }> = ({
 
     return () => {
       cancelled = true;
+      stopMotion?.();
       disposeVisuals?.();
       scriptContentObserver?.disconnect();
       container.removeEventListener("click", handleLinkClick, true);

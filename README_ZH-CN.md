@@ -45,10 +45,7 @@ function App() {
 }
 ```
 
-### HTML 沙箱中的图标与动效
-
-正文和黑板模式都能使用内置的图标、手绘标注和 SVG 描边动效，无需加载外部资源。
-请用文字表达完整含义，让学员在脚本未执行时也能读懂内容。
+### HTML + Lucide + Rough Notation + GSAP
 
 ```html
 <div>
@@ -61,14 +58,7 @@ function App() {
 </div>
 ```
 
-渲染器会为内容为空的 `i[data-lucide]` 标签填入装饰性 SVG，支持
-[40 个图标](https://github.com/ai-shifu/markdown-flow-ui/blob/4eda56fcab26bfc68125d9524e4a65121201a0b4/src/components/ContentRender/sandbox-icons.ts)。
-图标名不在列表内或标签已有内容时，渲染器保留原样。
-短语可用 `data-mf-mark="underline"` 加下划线，简短的数值可用
-`data-mf-mark="circle"` 圈出。为实线 SVG `<path>` 元素加上 `data-mf-draw` 即可沿路径描画一次。虚线保留原有的线型和偏移量。
-
-沙箱内可直接使用 `RoughNotation` 和 `gsap`。DrawSVGPlugin、MotionPathPlugin
-和 MorphSVGPlugin 已注册。自定义动效时请遵循学员的 `prefers-reduced-motion` 设置。
+[HTML sandbox visuals](README.md#html-sandbox-visuals)
 
 ### 交互式元素
 
@@ -671,7 +661,7 @@ markdown-flow-ui 是 MarkdownFlow 生态系统的一部分，用于创建个性�
 ## 📄 许可证
 
 MIT 许可证 - 详见 [LICENSE](LICENSE) 文件。
-沙箱内置视觉资源的许可信息见[第三方声明](THIRD_PARTY_NOTICES.txt)。
+[Third-party notices](THIRD_PARTY_NOTICES.txt)
 
 ## 🙏 致谢
 

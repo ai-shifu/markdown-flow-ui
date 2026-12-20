@@ -232,6 +232,9 @@ importers:
       lint-staged:
         specifier: ^17.6.0
         version: 17.6.0
+      lucide:
+        specifier: 1.61.0
+        version: 1.61.0
       markdownlint-cli:
         specifier: ^0.50.0
         version: 0.50.0
@@ -256,6 +259,9 @@ importers:
       rollup-plugin-dts:
         specifier: ^6.2.1
         version: 6.5.1(rollup@4.66.0)(typescript@5.9.3)
+      rough-notation:
+        specifier: 0.5.1
+        version: 0.5.1
       standard-version:
         specifier: ^9.5.0
         version: 9.5.0
@@ -4790,6 +4796,9 @@ packages:
       '@types/react':
         optional: true
 
+  lucide@1.61.0:
+    resolution: {integrity: sha512-RPNMBgej6WjPKuCNEODg83CF8lnraCeDOsZ3HZ7KvUYf0O5hdJBzer/Ax/meBHl3xvrp5NmKX0IDA5myyzlvGw==}
+
   lz-string@1.5.0:
     resolution: {integrity: sha512-h5bgJWpxJNswbU7qCrV0tIKQCaS3blPDrqKWx+QxzuzL1zGUzij9XCWLrSLsJPu5t+eWA/ycetzYAO5IOMcWAQ==}
     hasBin: true
@@ -5637,6 +5646,9 @@ packages:
     resolution: {integrity: sha512-Onq6/qO4ARhxIs+jYiHE0pYehadLyMECAiGEqQ+0/aWND3+2PmifJIIqBLYtuBODqHTlOUEQFtIVPyCy0Lck7A==}
     engines: {node: '>=18.0.0', npm: '>=8.0.0'}
     hasBin: true
+
+  rough-notation@0.5.1:
+    resolution: {integrity: sha512-ITHofTzm13cWFVfoGsh/4c/k2Mg8geKgBCwex71UZLnNuw403tCRjYPQ68jSAd37DMbZIePXPjDgY0XdZi9HPw==}
 
   roughjs@4.6.6:
     resolution: {integrity: sha512-ZUz/69+SYpFN/g/lUlo2FXcIjRkSu3nDarreVdGGndHEBJ6cXPdKguS8JGxwj5HA5xIbVKSmLgr5b3AWxtRfvQ==}
@@ -11279,6 +11291,8 @@ snapshots:
     optionalDependencies:
       '@types/react': 19.3.0
 
+  lucide@1.61.0: {}
+
   lz-string@1.5.0: {}
 
   magic-string@0.30.21:
@@ -12614,6 +12628,8 @@ snapshots:
       '@rollup/rollup-win32-x64-gnu': 4.66.0
       '@rollup/rollup-win32-x64-msvc': 4.66.0
       fsevents: 2.3.3
+
+  rough-notation@0.5.1: {}
 
   roughjs@4.6.6:
     dependencies:

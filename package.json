@@ -82,6 +82,7 @@
     "js-yaml": "4.3.2",
     "jsdom": "26.1.0",
     "lint-staged": "^17.6.0",
+    "lucide": "1.61.0",
     "markdownlint-cli": "^0.50.0",
     "next": "15.5.29",
     "playwright": "^1.54.1",
@@ -90,6 +91,7 @@
     "react-dom": "19.3.1",
     "rollup": "^4.46.2",
     "rollup-plugin-dts": "^6.2.1",
+    "rough-notation": "0.5.1",
     "standard-version": "^9.5.0",
     "storybook": "10.6.5",
     "tailwindcss": "^4",
@@ -100,7 +102,8 @@
     "vitest": "4.1.12"
   },
   "files": [
-    "dist"
+    "dist",
+    "THIRD_PARTY_NOTICES.txt"
   ],
   "homepage": "https://github.com/ai-shifu/markdown-flow-ui#readme",
   "keywords": [
@@ -213,7 +216,7 @@
       ]
     }
   },
-  "version": "0.3.14",
+  "version": "0.3.15",
   "type": "module",
   "exports": {
     ".": {

@@ -88,6 +88,32 @@ Each received snapshot determines the Markdown structure. Later source that
 changes its grammar, such as adding a previously missing reference definition,
 can change that structure; typing an already received snapshot preserves it.
 
+### HTML sandbox visuals
+
+Add icons, hand-drawn emphasis and animated SVG strokes to a sandboxed
+HTML block. The renderer bundles these assets locally for both content and
+blackboard modes. Keep the meaning in the text so it survives without scripts.
+
+```html
+<div>
+  <i data-lucide="brain"></i> Predict the
+  <span data-mf-mark="underline">next token</span>
+  <svg viewBox="0 0 100 12" width="100%" aria-hidden="true">
+    <path data-mf-draw d="M2 6 H98" fill="none" stroke="currentColor" />
+  </svg>
+</div>
+```
+
+The renderer fills empty `i[data-lucide]` tags with decorative SVGs from
+[40 supported icons](src/components/ContentRender/sandbox-icons.ts).
+Unknown names and nonempty tags stay unchanged. Use `data-mf-mark="circle"`
+for a short value or `data-mf-mark="underline"` for a phrase. Add
+`data-mf-draw` to a stroked SVG path to trace it once.
+
+For custom effects, the iframe provides `RoughNotation` and `gsap` with
+DrawSVGPlugin, MotionPathPlugin and MorphSVGPlugin registered. Respect
+`prefers-reduced-motion` in custom scripts.
+
 ### Interactive Elements
 
 Variable names are opaque Unicode text. Both ends are trimmed using the same
@@ -276,6 +302,7 @@ markdown-flow-ui is part of the MarkdownFlow ecosystem for creating personalized
 ## 📄 License
 
 MIT License - see [LICENSE](LICENSE) file for details.
+See [third-party notices](THIRD_PARTY_NOTICES.txt) for the bundled sandbox visuals.
 
 ## 🙏 Acknowledgments
 

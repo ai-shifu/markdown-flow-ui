@@ -105,11 +105,11 @@ blackboard modes. Keep the meaning in the text so it survives without scripts.
 ```
 
 The renderer fills empty `i[data-lucide]` tags with decorative SVGs from
-[40 supported icons](src/components/ContentRender/sandbox-icons.ts).
+[40 supported icons](https://github.com/ai-shifu/markdown-flow-ui/blob/4eda56fcab26bfc68125d9524e4a65121201a0b4/src/components/ContentRender/sandbox-icons.ts).
 Unknown names and nonempty tags stay unchanged. Use `data-mf-mark="circle"`
 for a short value or `data-mf-mark="underline"` for a phrase. Add
-`data-mf-draw` to a solid SVG stroke to trace it once. Dashed paths retain
-their original pattern and offset.
+`data-mf-draw` to an SVG `<path>` with a solid stroke to trace it once. Dashed
+paths retain their original pattern and offset.
 
 For custom effects, the iframe provides `RoughNotation` and `gsap` with
 DrawSVGPlugin, MotionPathPlugin and MorphSVGPlugin registered. Respect

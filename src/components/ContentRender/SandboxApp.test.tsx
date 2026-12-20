@@ -80,3 +80,79 @@ it("updates sandbox loading direction without overriding authored content direct
   rerender(<SandboxApp html="" />);
   expect(wrapper.hasAttribute("dir")).toBe(false);
 });
+
+it("renders static HTML immediately and only activates the latest screen when ready", async () => {
+  const dispose = vi.fn();
+  const prepare = vi.fn(() => dispose);
+  let finish!: (fn: typeof prepare) => void;
+  const visualsReady = new Promise<typeof prepare>((resolve) => {
+    finish = resolve;
+  });
+  const { rerender, unmount } = render(
+    <SandboxApp
+      visualsReady={visualsReady}
+      html={'<p>Old</p><script data-visual="old">void window.gsap;</script>'}
+    />
+  );
+  const findScripts = () => document.querySelectorAll("script[data-visual]");
+  expect(screen.getByText("Old")).toBeTruthy();
+  expect(findScripts()).toHaveLength(0);
+  rerender(
+    <SandboxApp
+      visualsReady={visualsReady}
+      html={'<p>New</p><script data-visual="new">void window.gsap;</script>'}
+    />
+  );
+  expect(screen.getByText("New")).toBeTruthy();
+  await act(async () => finish(prepare));
+  expect(prepare).toHaveBeenCalledTimes(1);
+  expect(findScripts()).toHaveLength(1);
+  expect(findScripts()[0].getAttribute("data-visual")).toBe("new");
+
+  rerender(<SandboxApp visualsReady={visualsReady} html="<p>Next</p>" />);
+  expect(dispose).toHaveBeenCalledOnce();
+  expect(findScripts()).toHaveLength(0);
+  unmount();
+});
+
+it("keeps authored scripts working after a vendor load failure", async () => {
+  const visualsReady = Promise.resolve(undefined);
+  const { rerender } = render(
+    <SandboxApp
+      visualsReady={visualsReady}
+      html={"<p>Fallback</p><script data-legacy>void window.gsap;</script>"}
+    />
+  );
+  await act(async () => {
+    await visualsReady;
+  });
+  expect(document.querySelector("script[data-legacy]")).toBeTruthy();
+  rerender(<SandboxApp visualsReady={visualsReady} html="<p>Other</p>" />);
+});
+
+it("runs ordinary scripts without waiting for the optional toolkit", () => {
+  const { rerender } = render(
+    <SandboxApp
+      visualsReady={new Promise(() => {})}
+      html="<p>Ready</p><script data-now></script>"
+    />
+  );
+  expect(document.querySelector("script[data-now]")).toBeTruthy();
+  rerender(<SandboxApp html="" />);
+});
+
+it("prepares a marked phrase without an icon or lesson script", async () => {
+  const prepare = vi.fn(() => vi.fn());
+  const visualsReady = Promise.resolve(prepare);
+  render(
+    <SandboxApp
+      visualsReady={visualsReady}
+      html='<span data-mf-mark="circle">Read</span>'
+    />
+  );
+  await act(async () => {
+    await visualsReady;
+  });
+  expect(prepare).toHaveBeenCalledOnce();
+  expect(screen.getByText("Read")).toBeTruthy();
+});

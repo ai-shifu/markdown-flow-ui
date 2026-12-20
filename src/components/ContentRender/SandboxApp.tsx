@@ -16,6 +16,8 @@ import {
 
 export interface SandboxAppProps {
   html: string;
+  /** Install icons and annotations before running a screen's scripts. */
+  visualsReady?: Promise<((container: HTMLElement) => () => void) | undefined>;
   locale?: MarkdownFlowLocale;
   /** Overrides the wrapper language without changing authored HTML language. */
   lang?: string;
@@ -111,6 +113,7 @@ const reuseRenderedImages = (
 
 const SandboxApp: React.FC<SandboxAppProps & { hasPendingHtml?: boolean }> = ({
   html,
+  visualsReady,
   hasPendingHtml = false,
   locale,
   dir,
@@ -278,15 +281,23 @@ const SandboxApp: React.FC<SandboxAppProps & { hasPendingHtml?: boolean }> = ({
       });
     }
 
+    // Paint static content immediately, even on slow networks or a failed vendor import.
+    const scripts: HTMLScriptElement[] = [];
     resourceQueue.forEach((node) => {
       if (node.tagName.toLowerCase() === "style") {
         doc.head?.appendChild(node);
         appendedStylesRef.current.push(node as HTMLStyleElement);
-        return;
+      } else if (shouldExecuteScripts) {
+        scripts.push(node as HTMLScriptElement);
       }
+    });
 
-      if (shouldExecuteScripts) {
-        const scriptNode = node as HTMLScriptElement;
+    let cancelled = false;
+    let disposeVisuals: (() => void) | undefined;
+    const activate = (prepare?: (root: HTMLElement) => () => void) => {
+      if (cancelled) return;
+      disposeVisuals = prepare?.(container);
+      scripts.forEach((scriptNode) => {
         const scriptText = scriptNode.textContent || "";
         const shouldValidate = !scriptNode.src;
 
@@ -307,22 +318,37 @@ const SandboxApp: React.FC<SandboxAppProps & { hasPendingHtml?: boolean }> = ({
         } catch {
           scriptNode.remove();
         }
-      } else {
-        // Defer execution until all script tags are fully received
-        node.remove();
+      });
+      markRenderedContentFromContainer();
+      if (enableScaling) {
+        const win = container.ownerDocument
+          ?.defaultView as ScalingWindow | null;
+        win?.__mdf_triggerFitContent?.();
       }
-    });
-    markRenderedContentFromContainer();
-    if (enableScaling) {
-      const win = container.ownerDocument?.defaultView as ScalingWindow | null;
-      win?.__mdf_triggerFitContent?.();
+    };
+    // Leave ordinary lessons independent of the asynchronous toolkit import.
+    const needsToolkit =
+      container.querySelector(
+        "i[data-lucide], span[data-mf-mark], svg path[data-mf-draw]"
+      ) ||
+      scripts.some((script) =>
+        /\b(?:gsap|RoughNotation|DrawSVGPlugin|MotionPathPlugin|MorphSVGPlugin)\b/.test(
+          script.textContent || ""
+        )
+      );
+    if (visualsReady && needsToolkit) {
+      void visualsReady.then(activate);
+    } else {
+      activate();
     }
 
     return () => {
+      cancelled = true;
+      disposeVisuals?.();
       scriptContentObserver?.disconnect();
       container.removeEventListener("click", handleLinkClick, true);
     };
-  }, [html, resetToken, enableScaling]);
+  }, [html, resetToken, enableScaling, visualsReady]);
 
   useEffect(() => {
     if (disableLoadingOverlay) {

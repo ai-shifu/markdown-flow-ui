@@ -533,3 +533,51 @@ export const BlackboardPreservesViewportMinimum: Story = {
     });
   },
 };
+
+const visualLesson = `
+<div style="background:#f4f8ef; color:#18392f; padding:2em; font:1.2em/1.5 system-ui">
+  <div style="font-weight:650"><i data-lucide="book-open"></i> Find a source before answering</div>
+  <div style="display:flex;align-items:center;gap:1em;margin:1em 0">
+    <span><i data-lucide="search"></i> Query</span>
+    <svg viewBox="0 0 130 20" width="25%" style="margin:0" aria-hidden="true">
+      <path id="route" d="M4 10 H124 M116 3 L124 10 L116 17" fill="none" stroke="#35786a" stroke-width="3"/>
+    </svg>
+    <span id="source">Library hours</span>
+  </div>
+  <p>Today the library closes at <span data-mf-mark="circle">6 PM</span>.</p>
+</div>
+<script>
+  (() => {
+    const icon = document.querySelector('i[data-lucide="search"] svg');
+    const source = document.getElementById('source');
+    if (!icon || !gsap.plugins.drawSVG || !gsap.plugins.motionPath || !gsap.plugins.morphSVG) return;
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      gsap.from('#route', {drawSVG: 0, duration: 0.6});
+    }
+    RoughNotation.annotate(source, {type: 'underline', color: '#c25235'}).show();
+  })();
+</script>`;
+
+const expectVisualLesson = async (canvasElement: HTMLElement) => {
+  await waitFor(
+    () => {
+      const doc = canvasElement.querySelector("iframe")?.contentDocument;
+      expect(doc?.querySelectorAll("i[data-lucide] svg")).toHaveLength(2);
+      expect(doc?.querySelector("#source + svg path")).not.toBeNull();
+      expect(doc?.querySelector("p svg path")).not.toBeNull();
+      expect(doc?.querySelector("script[src]")).toBeNull();
+      expect(doc?.querySelector("p")?.textContent).toContain("6 PM");
+    },
+    { timeout: 5000 }
+  );
+};
+
+export const VisualLesson: Story = {
+  args: { content: visualLesson },
+  play: ({ canvasElement }) => expectVisualLesson(canvasElement),
+};
+
+export const VisualBlackboard: Story = {
+  args: { content: visualLesson, mode: "blackboard", enableScaling: true },
+  play: ({ canvasElement }) => expectVisualLesson(canvasElement),
+};

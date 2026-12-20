@@ -141,3 +141,24 @@ it("waits for an offscreen mark and discards queued callbacks on replacement", (
   expect(show).toHaveBeenCalledOnce();
   expect(remove).toHaveBeenCalledOnce();
 });
+
+it("keeps observing later cues even if the first dozen are off screen", () => {
+  const frame = document.createElement("iframe");
+  document.body.appendChild(frame);
+  const root = frame.contentDocument!.body;
+  root.innerHTML =
+    '<span data-mf-mark="underline">Earlier</span>'.repeat(12) +
+    '<svg><path data-mf-draw d="M0 1 H3" /></svg>';
+  const observe = vi.fn();
+  Object.assign(frame.contentWindow!, {
+    RoughNotation: { annotate: vi.fn() },
+    IntersectionObserver: class {
+      observe = observe;
+      disconnect = vi.fn();
+    },
+  });
+  const dispose = prepareSandboxVisuals(root);
+  expect(observe).toHaveBeenCalledTimes(13);
+  expect(observe).toHaveBeenLastCalledWith(root.querySelector("path"));
+  dispose();
+});

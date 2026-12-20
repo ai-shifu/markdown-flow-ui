@@ -85,12 +85,10 @@ export function prepareSandboxVisuals(container: HTMLElement): () => void {
           }
         })
       : undefined;
-  Array.from(targets)
-    .slice(0, 12)
-    .forEach((target) => {
-      if (observer) observer.observe(target);
-      else show(target);
-    });
+  targets.forEach((target) => {
+    if (observer) observer.observe(target);
+    else show(target);
+  });
 
   return () => {
     disposed = true;

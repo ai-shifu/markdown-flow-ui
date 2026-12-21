@@ -304,3 +304,47 @@ it("runs a lesson once when optional visuals never become ready in time", async 
     vi.useRealTimers();
   }
 });
+
+it("unlocks controls when all external scripts have loaded or failed", async () => {
+  const { rerender } = render(
+    <SandboxApp
+      disableLoadingOverlay
+      visualsReady={Promise.resolve(undefined)}
+      html={
+        '<button>Check</button><script data-first src="data:text/javascript,void%200"></script><script data-last src="data:text/javascript,void%200"></script>'
+      }
+    />
+  );
+  await act(async () => {});
+  const button = screen.getByText("Check");
+  expect(button.closest("[inert]")).toBeTruthy();
+  const first = document.querySelector("script[data-first]")!;
+  first.dispatchEvent(new Event("load"));
+  first.dispatchEvent(new Event("error"));
+  expect(button.closest("[inert]")).toBeTruthy();
+  document
+    .querySelector("script[data-last]")!
+    .dispatchEvent(new Event("error"));
+  expect(button.closest("[inert]")).toBeNull();
+  rerender(<SandboxApp html="" />);
+});
+
+it("ignores stale external loads and bounds the wait for a stalled script", () => {
+  vi.useFakeTimers();
+  try {
+    const html =
+      '<button>Start</button><script data-hung src="data:text/javascript,void%200"></script>';
+    const { rerender } = render(<SandboxApp html={html} />);
+    const first = document.querySelector("script[data-hung]")!;
+    act(() => vi.advanceTimersByTime(2000));
+    rerender(<SandboxApp html={html} resetToken={1} />);
+    first.dispatchEvent(new Event("load"));
+    act(() => vi.advanceTimersByTime(3000));
+    expect(screen.getByText("Start").closest("[inert]")).toBeTruthy();
+    act(() => vi.advanceTimersByTime(2000));
+    expect(screen.getByText("Start").closest("[inert]")).toBeNull();
+    rerender(<SandboxApp html="" />);
+  } finally {
+    vi.useRealTimers();
+  }
+});

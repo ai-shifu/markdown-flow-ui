@@ -303,6 +303,12 @@ const SandboxApp: React.FC<SandboxAppProps & { hasPendingHtml?: boolean }> = ({
     const stopMotion = watchSandboxMotion(container);
     // Leave static text, native links and authored inert states alone while
     // script-dependent controls wait for their handlers.
+    const externalScripts = new Set(
+      pendingResources.filter(
+        (node): node is HTMLScriptElement =>
+          node.localName === "script" && node.hasAttribute("src")
+      )
+    );
     let controls: Element[] = [];
     const holdControls = () => {
       controls = Array.from(
@@ -312,7 +318,18 @@ const SandboxApp: React.FC<SandboxAppProps & { hasPendingHtml?: boolean }> = ({
       ).filter((control) => !control.hasAttribute("inert"));
       controls.forEach((control) => control.setAttribute("inert", ""));
     };
+    const forgetScript = (script: HTMLScriptElement) => {
+      script.removeEventListener("load", onScriptSettled);
+      script.removeEventListener("error", onScriptSettled);
+      externalScripts.delete(script);
+    };
+    const onScriptSettled = (event: Event) => {
+      forgetScript(event.currentTarget as HTMLScriptElement);
+      if (!externalScripts.size) releaseControls();
+    };
     const releaseControls = () => {
+      window.clearTimeout(scriptTimer);
+      externalScripts.forEach(forgetScript);
       controls.forEach((control) => control.removeAttribute("inert"));
       controls = [];
     };
@@ -335,6 +352,10 @@ const SandboxApp: React.FC<SandboxAppProps & { hasPendingHtml?: boolean }> = ({
       } catch {
         // A failed optional effect must not leave the screen inert.
       }
+      externalScripts.forEach((script) => {
+        script.addEventListener("load", onScriptSettled);
+        script.addEventListener("error", onScriptSettled);
+      });
       pendingResources.forEach((node) => {
         if (node.localName === "style") return appendStyle(node);
         const scriptNode = node as HTMLScriptElement;
@@ -356,10 +377,18 @@ const SandboxApp: React.FC<SandboxAppProps & { hasPendingHtml?: boolean }> = ({
           body.appendChild(scriptNode);
           appendedScriptsRef.current.push(scriptNode);
         } catch {
+          forgetScript(scriptNode);
           scriptNode.remove();
         }
       });
-      releaseControls();
+      if (externalScripts.size) {
+        scriptTimer = window.setTimeout(
+          releaseControls,
+          SCRIPT_READY_TIMEOUT_MS
+        );
+      } else {
+        releaseControls();
+      }
       markRenderedContentFromContainer();
       if (enableScaling) {
         const win = container.ownerDocument
@@ -380,8 +409,13 @@ const SandboxApp: React.FC<SandboxAppProps & { hasPendingHtml?: boolean }> = ({
               script.textContent || ""
             ))
       );
+    if (
+      externalScripts.size ||
+      (visualsReady && needsToolkit && shouldExecuteScripts && hasScripts)
+    ) {
+      holdControls();
+    }
     if (visualsReady && needsToolkit) {
-      if (shouldExecuteScripts && hasScripts) holdControls();
       // A stalled optional import must not prevent a lesson from starting.
       // The race also prevents a late import from running the scripts twice.
       const timeout = new Promise<undefined>((resolve) => {
@@ -398,7 +432,6 @@ const SandboxApp: React.FC<SandboxAppProps & { hasPendingHtml?: boolean }> = ({
     return () => {
       cancelled = true;
       cancelWait?.();
-      window.clearTimeout(scriptTimer);
       releaseControls();
       stopMotion();
       disposeVisuals?.();

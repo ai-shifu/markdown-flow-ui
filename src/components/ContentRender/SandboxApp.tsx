@@ -304,9 +304,15 @@ const SandboxApp: React.FC<SandboxAppProps & { hasPendingHtml?: boolean }> = ({
         ? watchSandboxMotion(container)
         : undefined;
     let cancelled = false;
+    let screenTimeline: gsap.core.Timeline | undefined;
     let disposeVisuals: (() => void) | undefined;
     const activate = (prepare?: (root: HTMLElement) => () => void) => {
       if (cancelled) return;
+      const win = doc.defaultView as
+        (Window & { gsap?: typeof import("gsap").gsap }) | null;
+      if (win?.frameElement && win !== window) {
+        screenTimeline = win.gsap?.globalTimeline;
+      }
       disposeVisuals = prepare?.(container);
       pendingResources.forEach((node) => {
         if (node.localName === "style") return appendStyle(node);
@@ -361,6 +367,9 @@ const SandboxApp: React.FC<SandboxAppProps & { hasPendingHtml?: boolean }> = ({
       cancelled = true;
       stopMotion?.();
       disposeVisuals?.();
+      // One GSAP instance belongs to this screen's iframe. Its timeline also
+      // owns animations started later by event handlers in authored scripts.
+      screenTimeline?.clear();
       scriptContentObserver?.disconnect();
       container.removeEventListener("click", handleLinkClick, true);
     };

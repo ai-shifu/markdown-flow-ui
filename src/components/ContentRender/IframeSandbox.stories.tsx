@@ -784,3 +784,53 @@ export const ScriptedMotion: Story = {
     expect(word.textContent).toBe("Next");
   },
 };
+
+export const AuthoredAnimationCleanup: Story = {
+  args: {
+    content: `<p id="pulse">First screen</p><button>Start another animation</button>
+    <script>
+      gsap.to('#pulse', {id: 'pulse', opacity: 0.2, duration: 10, repeat: -1});
+      document.querySelector('button').onclick = () => {
+        gsap.timeline({id: 'later', repeat: -1}).to('#pulse', {x: 40, duration: 10});
+      };
+    </script>`,
+  },
+  render: function Render(args) {
+    const [content, setContent] = useState(args.content);
+    const next = `<p id="next">Next screen</p>
+      <script>gsap.to('#next', {id: 'fresh', x: 40, duration: 10});</script>`;
+    return (
+      <div>
+        <button onClick={() => setContent(next)}>Replace screen</button>
+        <IframeSandbox {...args} content={content} />
+      </div>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const frame = await waitFor(
+      () => {
+        const frame = canvasElement.querySelector("iframe");
+        expect(
+          frame?.contentDocument?.querySelector("button")?.onclick
+        ).toBeTruthy();
+        return frame!;
+      },
+      { timeout: 5000 }
+    );
+    const { gsap } = frame.contentWindow as Window & {
+      gsap: typeof import("gsap").gsap;
+    };
+    frame.contentDocument!.querySelector("button")!.click();
+    await waitFor(() => {
+      expect(gsap.getById("pulse")?.isActive()).toBe(true);
+      expect(gsap.getById("later")?.isActive()).toBe(true);
+    });
+    await userEvent.click(canvasElement.querySelector("button")!);
+    await waitFor(() => {
+      expect(gsap.getById("fresh")?.isActive()).toBe(true);
+    });
+    expect(canvasElement.querySelector("iframe")).toBe(frame);
+    expect(Boolean(gsap.getById("pulse"))).toBe(false);
+    expect(Boolean(gsap.getById("later"))).toBe(false);
+  },
+};

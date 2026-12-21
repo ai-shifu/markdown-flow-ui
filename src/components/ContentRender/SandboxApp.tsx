@@ -52,6 +52,7 @@ const IMAGE_REUSE_ATTRIBUTES = [
 ];
 
 const RESOURCE_SETTLE_MS = 400;
+const SCRIPT_READY_TIMEOUT_MS = 5000;
 
 const getImageReuseKey = (image: HTMLImageElement) =>
   IMAGE_REUSE_ATTRIBUTES.map(
@@ -315,11 +316,15 @@ const SandboxApp: React.FC<SandboxAppProps & { hasPendingHtml?: boolean }> = ({
       controls.forEach((control) => control.removeAttribute("inert"));
       controls = [];
     };
+    let scriptTimer: number | undefined;
+    let cancelWait: (() => void) | undefined;
     let cancelled = false;
     let screenTimeline: gsap.core.Timeline | undefined;
     let disposeVisuals: (() => void) | undefined;
     const activate = (prepare?: (root: HTMLElement) => () => void) => {
       if (cancelled) return;
+      window.clearTimeout(scriptTimer);
+      cancelWait = undefined;
       const win = doc.defaultView as
         (Window & { gsap?: typeof import("gsap").gsap }) | null;
       if (win?.frameElement && win !== window) {
@@ -377,13 +382,23 @@ const SandboxApp: React.FC<SandboxAppProps & { hasPendingHtml?: boolean }> = ({
       );
     if (visualsReady && needsToolkit) {
       if (shouldExecuteScripts && hasScripts) holdControls();
-      void visualsReady.then(activate, () => activate());
+      // A stalled optional import must not prevent a lesson from starting.
+      // The race also prevents a late import from running the scripts twice.
+      const timeout = new Promise<undefined>((resolve) => {
+        cancelWait = () => resolve(undefined);
+        scriptTimer = window.setTimeout(cancelWait, SCRIPT_READY_TIMEOUT_MS);
+      });
+      void Promise.race([visualsReady, timeout]).then(activate, () =>
+        activate()
+      );
     } else {
       activate();
     }
 
     return () => {
       cancelled = true;
+      cancelWait?.();
+      window.clearTimeout(scriptTimer);
       releaseControls();
       stopMotion();
       disposeVisuals?.();

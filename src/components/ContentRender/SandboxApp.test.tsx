@@ -276,3 +276,31 @@ it("waits for local visual APIs before inserting an external lesson script", asy
   expect(document.querySelector("script[data-external]")).toBeTruthy();
   rerender(<SandboxApp html="" />);
 });
+
+it("runs a lesson once when optional visuals never become ready in time", async () => {
+  vi.useFakeTimers();
+  try {
+    let finish!: (prepare: () => () => void) => void;
+    const visualsReady = new Promise<() => () => void>((resolve) => {
+      finish = resolve;
+    });
+    const { rerender } = render(
+      <SandboxApp
+        visualsReady={visualsReady}
+        html={
+          "<button>Continue</button><script data-timeout>void window.gsap;</script>"
+        }
+      />
+    );
+    await act(async () => vi.advanceTimersByTimeAsync(5000));
+    expect(document.querySelectorAll("script[data-timeout]")).toHaveLength(1);
+    expect(screen.getByText("Continue").closest("[inert]")).toBeNull();
+    const late = vi.fn(() => vi.fn());
+    await act(async () => finish(late));
+    expect(late).not.toHaveBeenCalled();
+    expect(document.querySelectorAll("script[data-timeout]")).toHaveLength(1);
+    rerender(<SandboxApp html="" />);
+  } finally {
+    vi.useRealTimers();
+  }
+});

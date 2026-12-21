@@ -360,9 +360,10 @@ const SandboxApp: React.FC<SandboxAppProps & { hasPendingHtml?: boolean }> = ({
       pendingResources.some(
         (script) =>
           script.localName === "script" &&
-          /\b(?:gsap|RoughNotation|DrawSVGPlugin|MotionPathPlugin|MorphSVGPlugin)\b/.test(
-            script.textContent || ""
-          )
+          (script.hasAttribute("src") ||
+            /\b(?:gsap|RoughNotation|DrawSVGPlugin|MotionPathPlugin|MorphSVGPlugin)\b/.test(
+              script.textContent || ""
+            ))
       );
     if (visualsReady && needsToolkit) {
       // Keep delayed controls out of pointer and keyboard navigation even

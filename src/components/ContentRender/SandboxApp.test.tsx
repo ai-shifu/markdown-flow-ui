@@ -250,3 +250,28 @@ it.each([false, true])(
     }
   }
 );
+
+it("waits for local visual APIs before inserting an external lesson script", async () => {
+  let finish!: (value: () => () => void) => void;
+  const visualsReady = new Promise<() => () => void>((resolve) => {
+    finish = resolve;
+  });
+  const prepare = vi.fn(() => {
+    expect(document.querySelector("script[data-external]")).toBeNull();
+    return vi.fn();
+  });
+  const { rerender } = render(
+    <SandboxApp
+      visualsReady={visualsReady}
+      html={
+        '<p>Diagram</p><script src="data:text/javascript,void%200" data-external></script>'
+      }
+    />
+  );
+  expect(screen.getByText("Diagram")).toBeTruthy();
+  expect(document.querySelector("script[data-external]")).toBeNull();
+  await act(async () => finish(prepare));
+  expect(prepare).toHaveBeenCalledOnce();
+  expect(document.querySelector("script[data-external]")).toBeTruthy();
+  rerender(<SandboxApp html="" />);
+});

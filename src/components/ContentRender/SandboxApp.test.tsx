@@ -188,3 +188,65 @@ it.each([false, true])(
     rerender(<SandboxApp html="" />);
   }
 );
+
+it("still initializes a script if visual setup throws", async () => {
+  const visualsReady = Promise.resolve(() => {
+    throw new Error("Unavailable visual effect");
+  });
+  const { container, rerender } = render(
+    <SandboxApp
+      visualsReady={visualsReady}
+      html={
+        "<button>Try</button><script data-fallback>void window.gsap;</script>"
+      }
+    />
+  );
+  await act(async () => {
+    await visualsReady;
+  });
+  expect(document.querySelector("script[data-fallback]")).toBeTruthy();
+  expect(container.querySelector("[inert]")).toBeNull();
+  rerender(<SandboxApp html="" />);
+});
+
+it.each([false, true])(
+  "keeps controls inactive until their script runs (overlay disabled: %s)",
+  async (disableLoadingOverlay) => {
+    vi.useFakeTimers();
+    try {
+      let finish!: () => void;
+      const visualsReady = new Promise<undefined>((resolve) => {
+        finish = () => resolve(undefined);
+      });
+      const { container, rerender } = render(
+        <SandboxApp
+          visualsReady={visualsReady}
+          disableLoadingOverlay={disableLoadingOverlay}
+          html={
+            "<button>Predict</button><script data-init>void window.gsap;</script>"
+          }
+        />
+      );
+      const content =
+        container.querySelector<HTMLElement>(".sandbox-container")!;
+      const wrapper = container.querySelector(".sandbox-wrapper")!;
+      act(() => vi.advanceTimersByTime(1200));
+      expect(document.querySelector("script[data-init]")).toBeNull();
+      expect(wrapper.getAttribute("aria-busy")).toBe("true");
+      expect(content.hasAttribute("inert")).toBe(true);
+      expect(content.style.pointerEvents).toBe("none");
+      expect(Boolean(screen.queryByRole("status"))).toBe(
+        !disableLoadingOverlay
+      );
+      await act(async () => finish());
+      expect(document.querySelector("script[data-init]")).toBeTruthy();
+      act(() => vi.advanceTimersByTime(400));
+      expect(content.hasAttribute("inert")).toBe(false);
+      expect(content.style.pointerEvents).toBe("");
+      expect(wrapper.getAttribute("aria-busy")).toBe("false");
+      rerender(<SandboxApp html="" />);
+    } finally {
+      vi.useRealTimers();
+    }
+  }
+);

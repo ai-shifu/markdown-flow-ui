@@ -134,6 +134,7 @@ const SandboxApp: React.FC<SandboxAppProps & { hasPendingHtml?: boolean }> = ({
   const [loadingResource, setLoadingResource] = useState<
     "style" | "script" | null
   >(null);
+  const [waitingForScripts, setWaitingForScripts] = useState(false);
   const [hasRenderedContent, setHasRenderedContent] = useState(false);
   const appendedStylesRef = useRef<HTMLStyleElement[]>([]);
   const appendedScriptsRef = useRef<HTMLScriptElement[]>([]);
@@ -313,7 +314,11 @@ const SandboxApp: React.FC<SandboxAppProps & { hasPendingHtml?: boolean }> = ({
       if (win?.frameElement && win !== window) {
         screenTimeline = win.gsap?.globalTimeline;
       }
-      disposeVisuals = prepare?.(container);
+      try {
+        disposeVisuals = prepare?.(container);
+      } catch {
+        // A failed optional effect must not leave the screen inert.
+      }
       pendingResources.forEach((node) => {
         if (node.localName === "style") return appendStyle(node);
         const scriptNode = node as HTMLScriptElement;
@@ -338,6 +343,8 @@ const SandboxApp: React.FC<SandboxAppProps & { hasPendingHtml?: boolean }> = ({
           scriptNode.remove();
         }
       });
+      setWaitingForScripts(false);
+      container.removeAttribute("inert");
       markRenderedContentFromContainer();
       if (enableScaling) {
         const win = container.ownerDocument
@@ -358,13 +365,19 @@ const SandboxApp: React.FC<SandboxAppProps & { hasPendingHtml?: boolean }> = ({
           )
       );
     if (visualsReady && needsToolkit) {
-      void visualsReady.then(activate);
+      // Keep delayed controls out of pointer and keyboard navigation even
+      // when the caller hides the loading overlay. Static markup stays readable.
+      const deferControls = shouldExecuteScripts && hasScripts;
+      setWaitingForScripts(deferControls);
+      container.toggleAttribute("inert", deferControls);
+      void visualsReady.then(activate, () => activate());
     } else {
       activate();
     }
 
     return () => {
       cancelled = true;
+      container.removeAttribute("inert");
       stopMotion?.();
       disposeVisuals?.();
       // One GSAP instance belongs to this screen's iframe. Its timeline also
@@ -380,7 +393,7 @@ const SandboxApp: React.FC<SandboxAppProps & { hasPendingHtml?: boolean }> = ({
       setLoadingResource(null);
       return;
     }
-    if (!loadingResource || hasPendingHtml) return;
+    if (!loadingResource || hasPendingHtml || waitingForScripts) return;
 
     // Dismiss after the last update, including any HTML held by the iframe.
     const timer = window.setTimeout(
@@ -394,6 +407,7 @@ const SandboxApp: React.FC<SandboxAppProps & { hasPendingHtml?: boolean }> = ({
     hasPendingHtml,
     html,
     loadingResource,
+    waitingForScripts,
     resetToken,
   ]);
 
@@ -427,7 +441,7 @@ const SandboxApp: React.FC<SandboxAppProps & { hasPendingHtml?: boolean }> = ({
         : "flex-start",
   };
   const sandboxContainerStyle: React.CSSProperties = {
-    pointerEvents: overlayMessage ? "none" : undefined,
+    pointerEvents: overlayMessage || waitingForScripts ? "none" : undefined,
     margin: isBlackboard ? undefined : "auto 0",
     width: "100%",
     height: shouldStretchRootHeight ? "100%" : undefined,
@@ -442,7 +456,7 @@ const SandboxApp: React.FC<SandboxAppProps & { hasPendingHtml?: boolean }> = ({
       dir={dir ?? getMarkdownFlowDirection(locale)}
       lang={lang ?? getMarkdownFlowLanguage(locale)}
       style={sandboxWrapperStyle}
-      aria-busy={!!overlayMessage}
+      aria-busy={!!overlayMessage || waitingForScripts}
     >
       <div
         ref={containerRef}

@@ -714,7 +714,7 @@ export const VisibleMotion: Story = {
 
 export const TallSequence: Story = {
   args: {
-    content: `<div data-mf-motion="sequence" style="height:32000px">
+    content: `<div data-mf-motion="sequence" style="height:32000px;width:1000%">
       <div>First step</div><div>Next step</div>
     </div>`,
   },
@@ -736,6 +736,10 @@ export const TallSequence: Story = {
     if (win.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     await waitFor(() =>
       expect(item.getAnimations()[0]?.playState).toBe("paused")
+    );
+    // The first iframe measurement can still leave the feed unscrollable.
+    await waitFor(() =>
+      expect(feed.scrollHeight).toBeGreaterThan(feed.clientHeight * 2)
     );
     // Give the observer a frame to report the leading edge before scrolling.
     await new Promise<void>((resolve) =>

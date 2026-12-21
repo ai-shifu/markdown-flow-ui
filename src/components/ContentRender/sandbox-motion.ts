@@ -9,7 +9,7 @@ export function watchSandboxMotion(root: HTMLElement): () => void {
   const running = new Set<Animation>();
   const waiting = new Map<Element, Animation[]>();
   const pending = new Set<Element>();
-  const tallGroups = new Map<Element, IntersectionObserver>();
+  const intersecting = new Set<Element>();
   let disposed = false;
   let frame = 0;
   let lastTop = 0;
@@ -103,42 +103,68 @@ export function watchSandboxMotion(root: HTMLElement): () => void {
     });
     pending.clear();
   };
-  const onVisibility: IntersectionObserverCallback = (entries) => {
-    if (disposed) return;
-    for (const entry of entries) {
-      const { target, isIntersecting, boundingClientRect, rootBounds } = entry;
-      if (!waiting.has(target)) continue;
-      const height = boundingClientRect.height;
-      const viewport = rootBounds?.height || height;
-      const required = Math.min(height, viewport) / 4;
-      if (isIntersecting && entry.intersectionRect.height >= required) {
-        pending.add(target);
-      } else {
-        pending.delete(target);
-        // Thresholds are fractions of the target. A long sequence may
-        // never expose 25% of itself, even when it fills the entire feed.
-        if (isIntersecting && height > viewport && !tallGroups.has(target)) {
-          const observer = new win.IntersectionObserver(onVisibility, {
-            threshold: required / height,
-          });
-          visible.unobserve(target);
-          tallGroups.set(target, observer);
-          observer.observe(target);
-        }
-      }
-    }
-    if (pending.size && !frame) {
-      startedWaiting = win.performance.now();
-      frame = win.requestAnimationFrame(settle);
+  // Thresholds measure area, so a narrow slice of a long sequence can
+  // fill the feed without crossing one. Reobserve on actual geometry changes
+  // to get current clipping from the browser, including across the iframe.
+  const refresh = () => {
+    intersecting.forEach((target) => {
+      visible.unobserve(target);
+      visible.observe(target);
+    });
+  };
+  const sizes = win.ResizeObserver
+    ? new win.ResizeObserver(refresh)
+    : undefined;
+  let listeners: AbortController | undefined;
+  const track = (target: Element) => {
+    if (intersecting.has(target)) return;
+    intersecting.add(target);
+    sizes?.observe(target);
+    if (listeners) return;
+    listeners = new win.AbortController();
+    for (const view of [win, win.frameElement?.ownerDocument.defaultView]) {
+      view?.addEventListener("scroll", refresh, {
+        capture: true,
+        signal: listeners.signal,
+      });
+      view?.addEventListener("resize", refresh, { signal: listeners.signal });
     }
   };
-  const visible = new win.IntersectionObserver(onVisibility, {
-    threshold: [0, 0.05, 0.1, 0.15, 0.2, 0.25],
-  });
+  const untrack = (target: Element) => {
+    pending.delete(target);
+    if (!intersecting.delete(target)) return;
+    sizes?.unobserve(target);
+    if (!intersecting.size) {
+      listeners?.abort();
+      listeners = undefined;
+    }
+  };
+  const visible = new win.IntersectionObserver(
+    (entries) => {
+      if (disposed) return;
+      for (const entry of entries) {
+        const { target, boundingClientRect, rootBounds } = entry;
+        if (!waiting.has(target)) continue;
+        if (!entry.isIntersecting) {
+          untrack(target);
+          continue;
+        }
+        track(target);
+        const height = boundingClientRect.height;
+        const required = Math.min(height, rootBounds?.height || height) / 4;
+        if (entry.intersectionRect.height >= required) pending.add(target);
+        else pending.delete(target);
+      }
+      if (pending.size && !frame) {
+        startedWaiting = win.performance.now();
+        frame = win.requestAnimationFrame(settle);
+      }
+    },
+    { threshold: [0, 0.05, 0.1, 0.15, 0.2, 0.25] }
+  );
   const unobserve = (target: Element) => {
     visible.unobserve(target);
-    tallGroups.get(target)?.disconnect();
-    tallGroups.delete(target);
+    untrack(target);
   };
 
   const visit = (node: Node, callback: (target: Element) => void) => {
@@ -152,7 +178,6 @@ export function watchSandboxMotion(root: HTMLElement): () => void {
     for (const record of records) {
       record.removedNodes.forEach((node) =>
         visit(node, (target) => {
-          pending.delete(target);
           waiting.get(target)?.forEach((animation) => animation.cancel());
           waiting.delete(target);
           unobserve(target);
@@ -167,8 +192,10 @@ export function watchSandboxMotion(root: HTMLElement): () => void {
     running.forEach((animation) => animation.cancel());
     running.clear();
     visible.disconnect();
-    tallGroups.forEach((observer) => observer.disconnect());
-    tallGroups.clear();
+    listeners?.abort();
+    listeners = undefined;
+    sizes?.disconnect();
+    intersecting.clear();
     waiting.clear();
     pending.clear();
   };

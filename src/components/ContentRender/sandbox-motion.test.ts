@@ -14,7 +14,14 @@ function lesson(reduced = false) {
   const group = root.firstElementChild!;
   const observe = vi.fn(),
     disconnect = vi.fn();
-  let intersect!: (visible: boolean) => void;
+  let intersect!: (
+    visible: boolean,
+    height?: number,
+    viewport?: number,
+    exposed?: number
+  ) => void;
+  let resize!: () => void;
+  const stopResize = vi.fn();
   let tick!: FrameRequestCallback;
   let preference!: () => void;
   const animate = vi.fn(
@@ -40,17 +47,26 @@ function lesson(reduced = false) {
       },
       removeEventListener: vi.fn(),
     }),
+    ResizeObserver: class {
+      constructor(callback: () => void) {
+        resize = callback;
+      }
+      observe = vi.fn();
+      unobserve = vi.fn();
+      disconnect = stopResize;
+    },
     IntersectionObserver: class {
       constructor(callback: IntersectionObserverCallback) {
-        intersect = (visible) =>
+        intersect = (visible, height = 100, viewport = 600, exposed = height) =>
           callback(
             [
               {
                 target: group,
                 isIntersecting: visible,
-                intersectionRatio: visible ? 1 : 0,
-                boundingClientRect: { height: 100 },
-                intersectionRect: { height: visible ? 100 : 0 },
+                intersectionRatio: visible ? exposed / height : 0,
+                rootBounds: { height: viewport },
+                boundingClientRect: { height },
+                intersectionRect: { height: visible ? exposed : 0 },
               } as IntersectionObserverEntry,
             ],
             this as unknown as IntersectionObserver
@@ -73,6 +89,8 @@ function lesson(reduced = false) {
     disconnect,
     animate,
     intersect,
+    resize: () => resize(),
+    stopResize,
     stop,
     change: () => preference(),
     tick: (time: number, y: number) => {
@@ -134,4 +152,28 @@ it("cancels pending and newly inserted objects when the motion preference change
   root.insertAdjacentHTML("beforeend", '<div data-mf-motion="bar"></div>');
   await Promise.resolve();
   expect(animate).toHaveBeenCalledTimes(4);
+});
+
+it("requests fresh intersections as a clipped group or viewport resizes", () => {
+  const { intersect, observe, animate, resize, stopResize, tick, stop } =
+    lesson();
+  const first = animate.mock.results[0].value;
+  intersect(true, 2000, 600, 50);
+  window.dispatchEvent(new Event("resize"));
+  expect(observe).toHaveBeenCalledTimes(2);
+  intersect(true, 2000, 1200, 200);
+  resize();
+  expect(observe).toHaveBeenCalledTimes(3);
+  intersect(true, 2400, 1200, 270);
+  expect(first.play).not.toHaveBeenCalled();
+  window.dispatchEvent(new Event("scroll"));
+  expect(observe).toHaveBeenCalledTimes(4);
+  intersect(true, 2400, 1200, 320);
+  tick(100, 150);
+  tick(280, 150);
+  expect(first.play).toHaveBeenCalledOnce();
+  stop();
+  expect(stopResize).toHaveBeenCalled();
+  window.dispatchEvent(new Event("scroll"));
+  expect(observe).toHaveBeenCalledTimes(4);
 });

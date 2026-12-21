@@ -299,11 +299,8 @@ const SandboxApp: React.FC<SandboxAppProps & { hasPendingHtml?: boolean }> = ({
       }
     });
 
-    // A script may append an element marked via dataset.mfMotion.
-    const stopMotion =
-      shouldExecuteScripts || container.querySelector("[data-mf-motion]")
-        ? watchSandboxMotion(container)
-        : undefined;
+    // Inline event handlers can add marked items even without a script tag.
+    const stopMotion = watchSandboxMotion(container);
     let cancelled = false;
     let screenTimeline: gsap.core.Timeline | undefined;
     let disposeVisuals: (() => void) | undefined;
@@ -379,7 +376,7 @@ const SandboxApp: React.FC<SandboxAppProps & { hasPendingHtml?: boolean }> = ({
     return () => {
       cancelled = true;
       container.removeAttribute("inert");
-      stopMotion?.();
+      stopMotion();
       disposeVisuals?.();
       // One GSAP instance belongs to this screen's iframe. Its timeline also
       // owns animations started later by event handlers in authored scripts.

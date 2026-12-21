@@ -56,7 +56,9 @@ export function watchSandboxMotion(root: HTMLElement): () => void {
           };
           break;
         case "pop":
-          start = { translate: "0 80%", scale: "0.35", opacity: 0.15 };
+          // Keep the scaled entry pose inside its own line box. Observing a
+          // translated word below the last line can leave it paused forever.
+          start = { translate: "0 30%", scale: "0.35", opacity: 0.15 };
           easing = "cubic-bezier(.22,.1,.2,1.28)";
           break;
         default:

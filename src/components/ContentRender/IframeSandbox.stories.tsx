@@ -789,6 +789,19 @@ export const ScriptedMotion: Story = {
   },
 };
 
+export const InlineMotion: Story = {
+  args: {
+    content: `<button onclick="
+      const word = document.createElement('strong');
+      word.style.display = 'inline-block';
+      word.dataset.mfMotion = 'pop';
+      word.textContent = 'Next';
+      this.after(word);
+    ">Add a word</button>`,
+  },
+  play: ScriptedMotion.play,
+};
+
 export const AuthoredAnimationCleanup: Story = {
   args: {
     content: `<p id="pulse">First screen</p><button>Start another animation</button>

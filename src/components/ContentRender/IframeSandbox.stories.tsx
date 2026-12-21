@@ -689,7 +689,7 @@ export const VisibleMotion: Story = {
         0
       );
     }
-    await userEvent.click(doc.querySelector("button")!);
+    doc.querySelector("button")!.click();
     const next = doc.querySelector<HTMLElement>("#track > div")!;
     expect(next).not.toBe(bar);
     if (!reduced) {
@@ -708,6 +708,43 @@ export const VisibleMotion: Story = {
         expect(next.getAnimations()).toHaveLength(0);
       },
       { timeout: 3500 }
+    );
+  },
+};
+
+export const TallSequence: Story = {
+  args: {
+    content: `<div data-mf-motion="sequence" style="height:32000px">
+      <div>First step</div><div>Next step</div>
+    </div>`,
+  },
+  render: (args) => (
+    <div data-feed style={{ height: "90vh", overflowY: "auto" }}>
+      <div style={{ height: "88vh" }} />
+      <IframeSandbox {...args} />
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const feed = canvasElement.querySelector<HTMLElement>("[data-feed]")!;
+    const item = await waitFor(() => {
+      const doc = feed.querySelector("iframe")?.contentDocument;
+      const item = doc?.querySelector("[data-mf-motion] > div");
+      expect(item).toBeTruthy();
+      return item!;
+    });
+    const win = item.ownerDocument.defaultView!;
+    if (win.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    await waitFor(() =>
+      expect(item.getAnimations()[0]?.playState).toBe("paused")
+    );
+    // Give the observer a frame to report the leading edge before scrolling.
+    await new Promise<void>((resolve) =>
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
+    );
+    feed.scrollTop = feed.clientHeight;
+    await waitFor(
+      () => expect(item.getAnimations()[0]?.playState).toBe("running"),
+      { timeout: 2500 }
     );
   },
 };

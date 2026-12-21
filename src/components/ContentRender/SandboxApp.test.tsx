@@ -223,7 +223,7 @@ it.each([false, true])(
           visualsReady={visualsReady}
           disableLoadingOverlay={disableLoadingOverlay}
           html={
-            "<button>Predict</button><script data-init>void window.gsap;</script>"
+            '<p>Lesson</p><a href="#more">More</a><button>Predict</button><button inert>Locked</button><script data-init>void window.gsap;</script>'
           }
         />
       );
@@ -232,16 +232,17 @@ it.each([false, true])(
       const wrapper = container.querySelector(".sandbox-wrapper")!;
       act(() => vi.advanceTimersByTime(1200));
       expect(document.querySelector("script[data-init]")).toBeNull();
-      expect(wrapper.getAttribute("aria-busy")).toBe("true");
-      expect(content.hasAttribute("inert")).toBe(true);
-      expect(content.style.pointerEvents).toBe("none");
-      expect(Boolean(screen.queryByRole("status"))).toBe(
-        !disableLoadingOverlay
-      );
+      expect(screen.getByText("Predict").hasAttribute("inert")).toBe(true);
+      expect(screen.getByText("Lesson").closest("[inert]")).toBeNull();
+      expect(screen.getByText("More").closest("[inert]")).toBeNull();
+      expect(content.style.pointerEvents).toBe("");
+      expect(wrapper.getAttribute("aria-busy")).toBe("false");
+      expect(screen.queryByRole("status")).toBeNull();
       await act(async () => finish());
       expect(document.querySelector("script[data-init]")).toBeTruthy();
       act(() => vi.advanceTimersByTime(400));
-      expect(content.hasAttribute("inert")).toBe(false);
+      expect(screen.getByText("Predict").hasAttribute("inert")).toBe(false);
+      expect(screen.getByText("Locked").hasAttribute("inert")).toBe(true);
       expect(content.style.pointerEvents).toBe("");
       expect(wrapper.getAttribute("aria-busy")).toBe("false");
       rerender(<SandboxApp html="" />);

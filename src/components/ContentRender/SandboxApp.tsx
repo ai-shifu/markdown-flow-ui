@@ -134,7 +134,6 @@ const SandboxApp: React.FC<SandboxAppProps & { hasPendingHtml?: boolean }> = ({
   const [loadingResource, setLoadingResource] = useState<
     "style" | "script" | null
   >(null);
-  const [waitingForScripts, setWaitingForScripts] = useState(false);
   const [hasRenderedContent, setHasRenderedContent] = useState(false);
   const appendedStylesRef = useRef<HTMLStyleElement[]>([]);
   const appendedScriptsRef = useRef<HTMLScriptElement[]>([]);
@@ -301,6 +300,21 @@ const SandboxApp: React.FC<SandboxAppProps & { hasPendingHtml?: boolean }> = ({
 
     // Inline event handlers can add marked items even without a script tag.
     const stopMotion = watchSandboxMotion(container);
+    // Leave static text, native links and authored inert states alone while
+    // script-dependent controls wait for their handlers.
+    let controls: Element[] = [];
+    const holdControls = () => {
+      controls = Array.from(
+        container.querySelectorAll(
+          'button, input, select, textarea, [role="button"], [onclick]'
+        )
+      ).filter((control) => !control.hasAttribute("inert"));
+      controls.forEach((control) => control.setAttribute("inert", ""));
+    };
+    const releaseControls = () => {
+      controls.forEach((control) => control.removeAttribute("inert"));
+      controls = [];
+    };
     let cancelled = false;
     let screenTimeline: gsap.core.Timeline | undefined;
     let disposeVisuals: (() => void) | undefined;
@@ -340,8 +354,7 @@ const SandboxApp: React.FC<SandboxAppProps & { hasPendingHtml?: boolean }> = ({
           scriptNode.remove();
         }
       });
-      setWaitingForScripts(false);
-      container.removeAttribute("inert");
+      releaseControls();
       markRenderedContentFromContainer();
       if (enableScaling) {
         const win = container.ownerDocument
@@ -363,11 +376,7 @@ const SandboxApp: React.FC<SandboxAppProps & { hasPendingHtml?: boolean }> = ({
             ))
       );
     if (visualsReady && needsToolkit) {
-      // Keep delayed controls out of pointer and keyboard navigation even
-      // when the caller hides the loading overlay. Static markup stays readable.
-      const deferControls = shouldExecuteScripts && hasScripts;
-      setWaitingForScripts(deferControls);
-      container.toggleAttribute("inert", deferControls);
+      if (shouldExecuteScripts && hasScripts) holdControls();
       void visualsReady.then(activate, () => activate());
     } else {
       activate();
@@ -375,7 +384,7 @@ const SandboxApp: React.FC<SandboxAppProps & { hasPendingHtml?: boolean }> = ({
 
     return () => {
       cancelled = true;
-      container.removeAttribute("inert");
+      releaseControls();
       stopMotion();
       disposeVisuals?.();
       // One GSAP instance belongs to this screen's iframe. Its timeline also
@@ -391,7 +400,7 @@ const SandboxApp: React.FC<SandboxAppProps & { hasPendingHtml?: boolean }> = ({
       setLoadingResource(null);
       return;
     }
-    if (!loadingResource || hasPendingHtml || waitingForScripts) return;
+    if (!loadingResource || hasPendingHtml) return;
 
     // Dismiss after the last update, including any HTML held by the iframe.
     const timer = window.setTimeout(
@@ -405,7 +414,6 @@ const SandboxApp: React.FC<SandboxAppProps & { hasPendingHtml?: boolean }> = ({
     hasPendingHtml,
     html,
     loadingResource,
-    waitingForScripts,
     resetToken,
   ]);
 
@@ -439,7 +447,7 @@ const SandboxApp: React.FC<SandboxAppProps & { hasPendingHtml?: boolean }> = ({
         : "flex-start",
   };
   const sandboxContainerStyle: React.CSSProperties = {
-    pointerEvents: overlayMessage || waitingForScripts ? "none" : undefined,
+    pointerEvents: overlayMessage ? "none" : undefined,
     margin: isBlackboard ? undefined : "auto 0",
     width: "100%",
     height: shouldStretchRootHeight ? "100%" : undefined,
@@ -454,7 +462,7 @@ const SandboxApp: React.FC<SandboxAppProps & { hasPendingHtml?: boolean }> = ({
       dir={dir ?? getMarkdownFlowDirection(locale)}
       lang={lang ?? getMarkdownFlowLanguage(locale)}
       style={sandboxWrapperStyle}
-      aria-busy={!!overlayMessage || waitingForScripts}
+      aria-busy={!!overlayMessage}
     >
       <div
         ref={containerRef}

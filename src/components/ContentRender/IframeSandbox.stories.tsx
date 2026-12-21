@@ -748,3 +748,39 @@ export const TallSequence: Story = {
     );
   },
 };
+
+export const ScriptedMotion: Story = {
+  args: {
+    content: `<div style="padding:24px"><button>Add a word</button></div>
+    <script>
+      document.querySelector('button').onclick = (event) => {
+        const word = document.createElement('strong');
+        word.style.display = 'inline-block';
+        word.dataset.mfMotion = 'pop';
+        word.textContent = 'Next';
+        event.target.after(word);
+      };
+    </script>`,
+  },
+  play: async ({ canvasElement }) => {
+    const doc = await waitFor(() => {
+      const doc = canvasElement.querySelector("iframe")?.contentDocument;
+      expect(doc?.querySelector("button")?.onclick).toBeTruthy();
+      return doc!;
+    });
+    doc.querySelector("button")!.click();
+    const word = doc.querySelector("strong")!;
+    const reduced = doc.defaultView!.matchMedia(
+      "(prefers-reduced-motion: reduce)"
+    ).matches;
+    if (!reduced) {
+      await waitFor(() => {
+        expect(word.getAnimations()[0]?.playState).toBe("running");
+      });
+    }
+    await waitFor(() => expect(word.getAnimations()).toHaveLength(0), {
+      timeout: 2500,
+    });
+    expect(word.textContent).toBe("Next");
+  },
+};

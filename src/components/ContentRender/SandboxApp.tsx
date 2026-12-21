@@ -298,9 +298,11 @@ const SandboxApp: React.FC<SandboxAppProps & { hasPendingHtml?: boolean }> = ({
       }
     });
 
-    const stopMotion = html.includes("data-mf-motion")
-      ? watchSandboxMotion(container)
-      : undefined;
+    // A script may append an element marked via dataset.mfMotion.
+    const stopMotion =
+      shouldExecuteScripts || container.querySelector("[data-mf-motion]")
+        ? watchSandboxMotion(container)
+        : undefined;
     let cancelled = false;
     let disposeVisuals: (() => void) | undefined;
     const activate = (prepare?: (root: HTMLElement) => () => void) => {

@@ -232,7 +232,22 @@ it.each([false, true])(
       const wrapper = container.querySelector(".sandbox-wrapper")!;
       act(() => vi.advanceTimersByTime(1200));
       expect(document.querySelector("script[data-init]")).toBeNull();
-      expect(screen.getByText("Predict").hasAttribute("inert")).toBe(true);
+      const predict = screen.getByText("Predict");
+      const click = vi.fn();
+      const key = vi.fn();
+      predict.addEventListener("click", click);
+      predict.addEventListener("keydown", key);
+      const link = screen.getByText("More");
+      link.focus();
+      expect(document.activeElement).toBe(link);
+      predict.focus();
+      expect(document.activeElement).not.toBe(predict);
+      predict.click();
+      predict.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Enter", bubbles: true })
+      );
+      expect(click).not.toHaveBeenCalled();
+      expect(key).not.toHaveBeenCalled();
       expect(screen.getByText("Lesson").closest("[inert]")).toBeNull();
       expect(screen.getByText("More").closest("[inert]")).toBeNull();
       expect(content.style.pointerEvents).toBe("");
@@ -241,10 +256,69 @@ it.each([false, true])(
       await act(async () => finish());
       expect(document.querySelector("script[data-init]")).toBeTruthy();
       act(() => vi.advanceTimersByTime(400));
-      expect(screen.getByText("Predict").hasAttribute("inert")).toBe(false);
+      predict.focus();
+      expect(document.activeElement).toBe(predict);
+      predict.click();
+      predict.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Enter", bubbles: true })
+      );
+      expect(click).toHaveBeenCalledOnce();
+      expect(key).toHaveBeenCalledOnce();
       expect(screen.getByText("Locked").hasAttribute("inert")).toBe(true);
       expect(content.style.pointerEvents).toBe("");
       expect(wrapper.getAttribute("aria-busy")).toBe("false");
+      rerender(<SandboxApp html="" />);
+    } finally {
+      vi.useRealTimers();
+    }
+  }
+);
+
+it("preserves the control states set by a lesson during toolkit initialization", async () => {
+  const { rerender } = render(
+    <SandboxApp
+      visualsReady={Promise.resolve(undefined)}
+      html={`<button id="next">Next</button><button id="start" inert>Start</button>
+        <script>
+          void window.gsap;
+          document.getElementById("next").setAttribute("inert", "");
+          document.getElementById("start").removeAttribute("inert");
+        </script>`}
+    />
+  );
+  await act(async () => {});
+  expect(screen.getByText("Start").hasAttribute("inert")).toBe(false);
+  expect(screen.getByText("Next").hasAttribute("inert")).toBe(true);
+  rerender(<SandboxApp html="" />);
+});
+
+it.each(["load", "error", "timeout"])(
+  "preserves a lesson lock after external script %s",
+  (result) => {
+    vi.useFakeTimers();
+    try {
+      const { rerender } = render(
+        <SandboxApp
+          disableLoadingOverlay
+          html={`<button>Continue</button><script data-lock="${result}" src="data:text/javascript,void%200"></script>`}
+        />
+      );
+      const next = screen.getByText("Continue");
+      next.setAttribute("inert", "");
+      const hint = document.createElement("button");
+      next.after(hint);
+      hint.focus();
+      expect(document.activeElement).not.toBe(hint);
+      if (result === "timeout") {
+        act(() => vi.advanceTimersByTime(5000));
+      } else {
+        document
+          .querySelector(`script[data-lock="${result}"]`)!
+          .dispatchEvent(new Event(result));
+      }
+      expect(next.hasAttribute("inert")).toBe(true);
+      hint.focus();
+      expect(document.activeElement).toBe(hint);
       rerender(<SandboxApp html="" />);
     } finally {
       vi.useRealTimers();
@@ -294,7 +368,9 @@ it("runs a lesson once when optional visuals never become ready in time", async 
     );
     await act(async () => vi.advanceTimersByTimeAsync(5000));
     expect(document.querySelectorAll("script[data-timeout]")).toHaveLength(1);
-    expect(screen.getByText("Continue").closest("[inert]")).toBeNull();
+    const button = screen.getByText("Continue");
+    button.focus();
+    expect(document.activeElement).toBe(button);
     const late = vi.fn(() => vi.fn());
     await act(async () => finish(late));
     expect(late).not.toHaveBeenCalled();
@@ -317,15 +393,20 @@ it("unlocks controls when all external scripts have loaded or failed", async () 
   );
   await act(async () => {});
   const button = screen.getByText("Check");
-  expect(button.closest("[inert]")).toBeTruthy();
+  const click = vi.fn();
+  button.addEventListener("click", click);
+  button.click();
+  expect(click).not.toHaveBeenCalled();
   const first = document.querySelector("script[data-first]")!;
   first.dispatchEvent(new Event("load"));
   first.dispatchEvent(new Event("error"));
-  expect(button.closest("[inert]")).toBeTruthy();
+  button.click();
+  expect(click).not.toHaveBeenCalled();
   document
     .querySelector("script[data-last]")!
     .dispatchEvent(new Event("error"));
-  expect(button.closest("[inert]")).toBeNull();
+  button.click();
+  expect(click).toHaveBeenCalledOnce();
   rerender(<SandboxApp html="" />);
 });
 
@@ -340,9 +421,12 @@ it("ignores stale external loads and bounds the wait for a stalled script", () =
     rerender(<SandboxApp html={html} resetToken={1} />);
     first.dispatchEvent(new Event("load"));
     act(() => vi.advanceTimersByTime(3000));
-    expect(screen.getByText("Start").closest("[inert]")).toBeTruthy();
+    const start = screen.getByText("Start");
+    start.focus();
+    expect(document.activeElement).not.toBe(start);
     act(() => vi.advanceTimersByTime(2000));
-    expect(screen.getByText("Start").closest("[inert]")).toBeNull();
+    start.focus();
+    expect(document.activeElement).toBe(start);
     rerender(<SandboxApp html="" />);
   } finally {
     vi.useRealTimers();

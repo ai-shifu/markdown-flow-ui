@@ -802,6 +802,45 @@ export const InlineMotion: Story = {
   play: ScriptedMotion.play,
 };
 
+export const LessonControlState: Story = {
+  args: {
+    content: `<button id="start" inert>Finish exercise</button>
+      <button id="next">Continue</button>
+      <script>
+        void window.gsap;
+        (() => {
+          const start = document.getElementById('start');
+          const next = document.getElementById('next');
+          start.inert = false;
+          start.focus();
+          start.dataset.focusedDuringSetup = String(document.activeElement === start);
+          next.inert = true;
+          start.onclick = () => { next.inert = false; };
+        })();
+      </script>`,
+  },
+  play: async ({ canvasElement }) => {
+    const doc = await waitFor(
+      () => {
+        const doc = canvasElement.querySelector("iframe")?.contentDocument;
+        expect(doc?.getElementById("start")?.onclick).toBeTruthy();
+        return doc!;
+      },
+      { timeout: 5000 }
+    );
+    const start = doc.getElementById("start")!;
+    const next = doc.getElementById("next")!;
+    expect(start.dataset.focusedDuringSetup).toBe("false");
+    start.focus();
+    expect(doc.activeElement).toBe(start);
+    next.focus();
+    expect(doc.activeElement).toBe(start);
+    start.click();
+    next.focus();
+    expect(doc.activeElement).toBe(next);
+  },
+};
+
 export const AuthoredAnimationCleanup: Story = {
   args: {
     content: `<p id="pulse">First screen</p><button>Start another animation</button>

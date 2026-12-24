@@ -53,6 +53,34 @@ const IMAGE_REUSE_ATTRIBUTES = [
 
 const RESOURCE_SETTLE_MS = 400;
 const SCRIPT_READY_TIMEOUT_MS = 5000;
+const SCRIPT_CONTROL_SELECTOR =
+  'button, input, select, textarea, [role="button"], [onclick]';
+
+// The lesson owns each control's inert state, including changes made while
+// scripts run. Only the renderer's container carries the temporary lock.
+const holdScriptControls = (container: HTMLElement) => {
+  const win = container.ownerDocument.defaultView;
+  container.setAttribute("data-mf-scripts-pending", "");
+
+  // Older engines lack CSS interactivity. Capture events on the container
+  // so controls inserted during setup are covered without changing their DOM.
+  const events = win?.CSS?.supports?.("interactivity", "inert")
+    ? []
+    : ["focus", "pointerdown", "mousedown", "click", "keydown", "keyup"];
+  const block = (event: Event) => {
+    const target = event.target as HTMLElement | null;
+    const control = target?.closest?.(SCRIPT_CONTROL_SELECTOR);
+    if (!control || !container.contains(control)) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    if (event.type === "focus") target?.blur?.();
+  };
+  events.forEach((type) => container.addEventListener(type, block, true));
+  return () => {
+    container.removeAttribute("data-mf-scripts-pending");
+    events.forEach((type) => container.removeEventListener(type, block, true));
+  };
+};
 
 const getImageReuseKey = (image: HTMLImageElement) =>
   IMAGE_REUSE_ATTRIBUTES.map(
@@ -153,6 +181,9 @@ const SandboxApp: React.FC<SandboxAppProps & { hasPendingHtml?: boolean }> = ({
     styleEl.textContent = `
       .sandbox-wrapper { align-items: center; }
       .sandbox-container { position: relative; width: 100%; }
+      .sandbox-container[data-mf-scripts-pending] :is(${SCRIPT_CONTROL_SELECTOR}) {
+        interactivity: inert !important;
+      }
       .sandbox-container svg,
       .sandbox-container img { display: block; margin-left: auto; margin-right: auto; }
       /* Hide scroll UI without removing scroll semantics. Content roots with
@@ -309,15 +340,7 @@ const SandboxApp: React.FC<SandboxAppProps & { hasPendingHtml?: boolean }> = ({
           node.localName === "script" && node.hasAttribute("src")
       )
     );
-    let controls: Element[] = [];
-    const holdControls = () => {
-      controls = Array.from(
-        container.querySelectorAll(
-          'button, input, select, textarea, [role="button"], [onclick]'
-        )
-      ).filter((control) => !control.hasAttribute("inert"));
-      controls.forEach((control) => control.setAttribute("inert", ""));
-    };
+    let unlockControls: (() => void) | undefined;
     const forgetScript = (script: HTMLScriptElement) => {
       script.removeEventListener("load", onScriptSettled);
       script.removeEventListener("error", onScriptSettled);
@@ -330,8 +353,8 @@ const SandboxApp: React.FC<SandboxAppProps & { hasPendingHtml?: boolean }> = ({
     const releaseControls = () => {
       window.clearTimeout(scriptTimer);
       externalScripts.forEach(forgetScript);
-      controls.forEach((control) => control.removeAttribute("inert"));
-      controls = [];
+      unlockControls?.();
+      unlockControls = undefined;
     };
     let scriptTimer: number | undefined;
     let cancelWait: (() => void) | undefined;
@@ -413,7 +436,7 @@ const SandboxApp: React.FC<SandboxAppProps & { hasPendingHtml?: boolean }> = ({
       externalScripts.size ||
       (visualsReady && needsToolkit && shouldExecuteScripts && hasScripts)
     ) {
-      holdControls();
+      unlockControls = holdScriptControls(container);
     }
     if (visualsReady && needsToolkit) {
       // A stalled optional import must not prevent a lesson from starting.

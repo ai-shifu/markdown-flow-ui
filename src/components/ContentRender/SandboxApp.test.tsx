@@ -433,7 +433,7 @@ it("unlocks controls when all external scripts have loaded or failed", async () 
       disableLoadingOverlay
       visualsReady={Promise.resolve(undefined)}
       html={
-        '<button>Check</button><script data-first src="data:text/javascript,void%200"></script><script data-last src="data:text/javascript,void%200"></script>'
+        '<button>Check</button><script data-first src="data:text/javascript,void%200"></script><script data-last async src="data:text/javascript,void%200"></script>'
       }
     />
   );
@@ -443,14 +443,17 @@ it("unlocks controls when all external scripts have loaded or failed", async () 
   button.addEventListener("click", click);
   button.click();
   expect(click).not.toHaveBeenCalled();
-  const first = document.querySelector("script[data-first]")!;
+  const first =
+    document.querySelector<HTMLScriptElement>("script[data-first]")!;
+  const last = document.querySelector<HTMLScriptElement>("script[data-last]")!;
+  expect(first.async).toBe(false);
+  expect(last.hasAttribute("async")).toBe(true);
+  expect(last.async).not.toBe(false);
   first.dispatchEvent(new Event("load"));
   first.dispatchEvent(new Event("error"));
   button.click();
   expect(click).not.toHaveBeenCalled();
-  document
-    .querySelector("script[data-last]")!
-    .dispatchEvent(new Event("error"));
+  last.dispatchEvent(new Event("error"));
   button.click();
   expect(click).toHaveBeenCalledOnce();
   rerender(<SandboxApp html="" />);

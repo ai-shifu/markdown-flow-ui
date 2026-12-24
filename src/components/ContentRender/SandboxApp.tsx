@@ -403,6 +403,14 @@ const SandboxApp: React.FC<SandboxAppProps & { hasPendingHtml?: boolean }> = ({
           }
         }
 
+        // Dynamic scripts default to async. Keep dependency order unless
+        // the lesson explicitly opted into asynchronous execution.
+        if (
+          scriptNode.hasAttribute("src") &&
+          !scriptNode.hasAttribute("async")
+        ) {
+          scriptNode.async = false;
+        }
         try {
           body.appendChild(scriptNode);
           appendedScriptsRef.current.push(scriptNode);

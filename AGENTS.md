@@ -574,6 +574,12 @@ The `dev` dist-tag keeps test builds off `latest`, so normal installs are
 unaffected. The Action validates the version (greater than the latest published,
 not already taken) and auto-increments the `-dev.N` counter.
 
+After either type of publish, the Action requests a sync to npmmirror and
+checks the published tag and tarball. If the summary shows an unverified
+mirror, [retry the mirror sync](https://npmmirror.com/sync/markdown-flow-ui).
+The package is already published on npm. Do not rerun the publish workflow
+to retry a mirror sync.
+
 **Formal release workflow (publish from `main`)**:
 
 1. Prepare the clean release version (e.g. `0.1.128`) in `package.json` and

@@ -193,9 +193,40 @@ jobs:
       # attached automatically). Requires a trusted publisher configured on npm
       # for this repo + workflow file.
       - name: Publish to npm
+        id: publish
         env:
           DIST_TAG: ${{ steps.resolve.outputs.dist_tag }}
         run: npm publish --tag "$DIST_TAG"
+
+      # npm already has this version. Mirror failures must not block the dev bump.
+      - name: Sync and verify npmmirror
+        id: mirror
+        continue-on-error: true
+        shell: bash
+        env:
+          FINAL_VERSION: ${{ steps.resolve.outputs.final_version }}
+          DIST_TAG: ${{ steps.resolve.outputs.dist_tag }}
+        run: |
+          registry=https://registry.npmmirror.com
+          package=$(node -p 'require("./package.json").name')
+          request=(curl --fail --silent --show-error --max-time 10)
+          "${request[@]}" --retry 2 --retry-max-time 30 -X PUT \
+            -H 'Content-Type: application/json' -d '{"skipDependencies":true}' \
+            "$registry/-/package/$package/syncs" | jq -e 'select(.ok == true) | .id'
+
+          # Sync is asynchronous. Bypass cached tag responses while polling.
+          tarball="$registry/$package/-/$package-$FINAL_VERSION.tgz"
+          for delay in 5 10 15 30 30; do
+            sleep "$delay"
+            if "${request[@]}" "$registry/$package/$DIST_TAG?t=$(date +%s)" |
+              jq -e --arg version "$FINAL_VERSION" --arg tarball "$tarball" \
+                '.version == $version and .dist.tarball == $tarball' > /dev/null &&
+              "${request[@]}" --head --location --output /dev/null "$tarball"; then
+              echo "Verified $package@$FINAL_VERSION ($DIST_TAG) on npmmirror."
+              exit 0
+            fi
+          done
+          exit 1
 
       - name: Commit and push dev version bump
         if: inputs.release_type == 'dev'
@@ -210,16 +241,26 @@ jobs:
           git push origin "HEAD:${BRANCH_NAME}"
 
       - name: Summary
+        if: ${{ !cancelled() && steps.publish.outcome == 'success' }}
         env:
           FINAL_VERSION: ${{ steps.resolve.outputs.final_version }}
           RELEASE_TYPE: ${{ inputs.release_type }}
           DIST_TAG: ${{ steps.resolve.outputs.dist_tag }}
           BRANCH_NAME: ${{ github.ref_name }}
+          MIRROR_OUTCOME: ${{ steps.mirror.outcome }}
         run: |
+          if [ "$MIRROR_OUTCOME" != "success" ]; then
+            echo "::warning::Published markdown-flow-ui@$FINAL_VERSION to npm. Could not verify npmmirror. Retry mirror sync only."
+          fi
           {
             echo "## Published \`markdown-flow-ui@${FINAL_VERSION}\` (tag: ${DIST_TAG})"
             echo ""
             echo "- Branch: \`${BRANCH_NAME}\`"
+            if [ "$MIRROR_OUTCOME" = "success" ]; then
+              echo "- npmmirror: verified"
+            else
+              echo "- npmmirror: unverified. [Retry sync](https://npmmirror.com/sync/markdown-flow-ui)"
+            fi
             if [ "${RELEASE_TYPE}" = "dev" ]; then
               echo "- Install: \`npm install markdown-flow-ui@${FINAL_VERSION}\` (or \`markdown-flow-ui@dev\`)"
             else

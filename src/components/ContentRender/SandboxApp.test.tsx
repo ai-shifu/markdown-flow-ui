@@ -223,7 +223,7 @@ it.each([false, true])(
           visualsReady={visualsReady}
           disableLoadingOverlay={disableLoadingOverlay}
           html={
-            '<p>Lesson</p><a href="#more">More</a><button>Predict</button><button inert>Locked</button><script data-init>void window.gsap;</script>'
+            '<article onclick="void 0"><p>Lesson</p><a href="#more" onclick="return true">More</a></article><button>Predict</button><button inert>Locked</button><script data-init>void window.gsap;</script>'
           }
         />
       );

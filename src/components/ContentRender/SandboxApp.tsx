@@ -54,7 +54,7 @@ const IMAGE_REUSE_ATTRIBUTES = [
 const RESOURCE_SETTLE_MS = 400;
 const SCRIPT_READY_TIMEOUT_MS = 5000;
 const SCRIPT_CONTROL_SELECTOR =
-  'button, input, select, textarea, [role="button"], [onclick]';
+  'button, input, select, textarea, [role="button"]:not(a[href]), [onclick][tabindex]:not(a[href])';
 
 // The lesson owns each control's inert state, including changes made while
 // scripts run. Only the renderer's container carries the temporary lock.

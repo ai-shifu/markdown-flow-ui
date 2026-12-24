@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.3.15 - 2026-12-24
+
+### Fixed
+
+- Prevent malformed Unicode in embedded HTML from interrupting Markdown
+  rendering in both ESM and CommonJS builds.
+
+### Security
+
+- Update the bundled HTML parser to parse5 8.1.1 and Mermaid's dependencies
+  to DOMPurify 3.5.1 and es-toolkit 1.53.1.
+- Update Vite to 7.3.8 and refresh development dependencies to address
+  security advisories. Development and CI now use Node.js 22.23.5.
+
 ## 0.3.14 - 2026-11-27
 
 ### Added

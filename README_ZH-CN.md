@@ -45,6 +45,21 @@ function App() {
 }
 ```
 
+### HTML + Lucide + Rough Notation + GSAP
+
+```html
+<div>
+  <i data-lucide="brain"></i> 预测<span data-mf-mark="underline"
+    >下一个词元</span
+  >
+  <svg viewBox="0 0 100 12" width="100%" aria-hidden="true">
+    <path data-mf-draw d="M2 6 H98" fill="none" stroke="currentColor" />
+  </svg>
+</div>
+```
+
+[HTML sandbox visuals](README.md#html-sandbox-visuals)
+
 ### 交互式元素
 
 标准写法是在交互开头使用 `{{变量名}}` 绑定答案；交互之外的 `{{变量名}}` 仍表示变量引用。
@@ -646,6 +661,7 @@ markdown-flow-ui 是 MarkdownFlow 生态系统的一部分，用于创建个性�
 ## 📄 许可证
 
 MIT 许可证 - 详见 [LICENSE](LICENSE) 文件。
+[Third-party notices](THIRD_PARTY_NOTICES.txt)
 
 ## 🙏 致谢
 

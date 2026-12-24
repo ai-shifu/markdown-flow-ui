@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.3.16 - 2026-12-24
+
+### Added
+
+- Add local Lucide icons, hand-drawn highlights and SVG path tracing to HTML
+  lessons. Authors can animate comparisons, sequences, bars and new items
+  with HTML attributes. These effects respect reduced motion preferences.
+- Start animations when diagrams come into view and stop them when the
+  lesson screen changes. Keep text and native links available while lesson
+  scripts load.
+
 ## 0.3.15 - 2026-12-24
 
 ### Fixed

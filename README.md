@@ -88,6 +88,56 @@ Each received snapshot determines the Markdown structure. Later source that
 changes its grammar, such as adding a previously missing reference definition,
 can change that structure; typing an already received snapshot preserves it.
 
+### HTML sandbox visuals
+
+Add icons, hand-drawn emphasis and animated SVG strokes to a sandboxed
+HTML block. The renderer bundles these assets locally for both content and
+blackboard modes. Keep the meaning in the text so it survives without scripts.
+
+```html
+<div>
+  <i data-lucide="brain"></i> Predict the
+  <span data-mf-mark="underline">next token</span>
+  <svg viewBox="0 0 100 12" width="100%" aria-hidden="true">
+    <path data-mf-draw d="M2 6 H98" fill="none" stroke="currentColor" />
+  </svg>
+</div>
+```
+
+The renderer fills empty `i[data-lucide]` tags with decorative SVGs from
+[40 supported icons](https://github.com/ai-shifu/markdown-flow-ui/blob/4eda56fcab26bfc68125d9524e4a65121201a0b4/src/components/ContentRender/sandbox-icons.ts).
+Unknown names and nonempty tags stay unchanged. Use `data-mf-mark="circle"`
+for a short value or `data-mf-mark="underline"` for a phrase. Add
+`data-mf-draw` to an SVG `<path>` with a solid stroke to trace it once. Dashed
+paths retain their original pattern and offset.
+
+Use `data-mf-motion` on the objects that explain the change. The renderer
+waits for the frame to come into view and briefly settle. The final layout
+is the authored HTML. Reduced motion skips these effects.
+
+| Value      | Apply to                           | Motion                                          |
+| ---------- | ---------------------------------- | ----------------------------------------------- |
+| `compare`  | Parent of two or more panels       | Direct children enter from alternating sides    |
+| `sequence` | Row of pieces or steps             | Direct children land in order                   |
+| `bar`      | Filled portion of a horizontal bar | Grows from the start edge to its authored width |
+| `pop`      | A new inline-block or block item   | Rises and settles into place                    |
+
+```html
+<div data-mf-motion="sequence" style="display:flex; gap:1em">
+  <span>Read</span>
+  <span>Compare</span>
+  <span>Choose</span>
+</div>
+```
+
+For an interactive update, insert a new marked fill or item at each step.
+Leave the controls and stationary labels outside the group. Keep the final
+state in the HTML so it remains readable if animation is unavailable.
+
+For custom effects, the iframe provides `RoughNotation` and `gsap` with
+DrawSVGPlugin, MotionPathPlugin and MorphSVGPlugin registered. Respect
+`prefers-reduced-motion` in custom scripts.
+
 ### Interactive Elements
 
 Variable names are opaque Unicode text. Both ends are trimmed using the same
@@ -276,6 +326,7 @@ markdown-flow-ui is part of the MarkdownFlow ecosystem for creating personalized
 ## 📄 License
 
 MIT License - see [LICENSE](LICENSE) file for details.
+See [third-party notices](THIRD_PARTY_NOTICES.txt) for the bundled sandbox visuals.
 
 ## 🙏 Acknowledgments
 

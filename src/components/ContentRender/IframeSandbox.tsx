@@ -182,6 +182,10 @@ const IframeSandboxInstance: React.FC<IframeSandboxProps> = ({
   }
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const rootRef = useRef<Root | null>(null);
+  const visualsReady = useRef<
+    | Promise<BlackboardVendorModule["prepareSandboxVisuals"] | undefined>
+    | undefined
+  >(undefined);
   const updateHeightRef = useRef<() => void>(() => {});
   const [height, setHeight] = useState(480);
   const [contentHeight, setContentHeight] = useState<number | null>(null);
@@ -645,9 +649,9 @@ const IframeSandboxInstance: React.FC<IframeSandboxProps> = ({
     scheduleHeightUpdate();
 
     if (shouldInjectSandboxVendor) {
-      // Inject Tailwind/DaisyUI/GSAP before rendering sandbox content to avoid FOUC.
-      loadBlackboardVendor()
-        .then(({ injectBlackboardLibraries }) => {
+      // Each iframe needs its own installation, even when the module is cached.
+      visualsReady.current = loadBlackboardVendor()
+        .then(({ injectBlackboardLibraries, prepareSandboxVisuals }) => {
           if (isDestroyed) return;
           injectBlackboardLibraries(doc);
           if (shouldEnableScaling) {
@@ -657,10 +661,11 @@ const IframeSandboxInstance: React.FC<IframeSandboxProps> = ({
             if (isDestroyed) return;
             scheduleHeightUpdate();
           });
+          return prepareSandboxVisuals;
         })
         .catch(() => {
-          if (isDestroyed) return;
-          scheduleHeightUpdate();
+          if (!isDestroyed) scheduleHeightUpdate();
+          return undefined;
         });
     }
 
@@ -891,6 +896,7 @@ const IframeSandboxInstance: React.FC<IframeSandboxProps> = ({
     root.render(
       <SandboxApp
         html={renderHtmlContent}
+        visualsReady={visualsReady.current}
         hasPendingHtml={hasPendingHtml}
         locale={locale}
         dir={sandboxDirection}

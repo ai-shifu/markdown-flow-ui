@@ -533,3 +533,366 @@ export const BlackboardPreservesViewportMinimum: Story = {
     });
   },
 };
+
+const visualLesson = `
+<div style="background:#f4f8ef; color:#18392f; padding:2em; font:1.2em/1.5 system-ui">
+  <div style="font-weight:650"><i data-lucide="book-open"></i> Find a source before answering</div>
+  <div style="display:flex;align-items:center;gap:1em;margin:1em 0">
+    <span><i data-lucide="search"></i> Query</span>
+    <svg viewBox="0 0 130 20" width="25%" style="margin:0" aria-hidden="true">
+      <path id="route" d="M4 10 H124 M116 3 L124 10 L116 17" fill="none" stroke="#35786a" stroke-width="3"/>
+    </svg>
+    <span id="source">Library hours</span>
+  </div>
+  <p>Today the library closes at <span data-mf-mark="circle">6 PM</span>.</p>
+</div>
+<script>
+  (() => {
+    const icon = document.querySelector('i[data-lucide="search"] svg');
+    const source = document.getElementById('source');
+    if (!icon || !gsap.plugins.drawSVG || !gsap.plugins.motionPath || !gsap.plugins.morphSVG) return;
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      gsap.from('#route', {drawSVG: 0, duration: 0.6});
+    }
+    RoughNotation.annotate(source, {type: 'underline', color: '#c25235'}).show();
+  })();
+</script>`;
+
+const expectVisualLesson = async (canvasElement: HTMLElement) => {
+  await waitFor(
+    () => {
+      const doc = canvasElement.querySelector("iframe")?.contentDocument;
+      expect(doc?.querySelectorAll("i[data-lucide] svg")).toHaveLength(2);
+      expect(doc?.querySelector("#source + svg path")).not.toBeNull();
+      expect(doc?.querySelector("p svg path")).not.toBeNull();
+      expect(doc?.querySelector("script[src]")).toBeNull();
+      expect(doc?.querySelector("p")?.textContent).toContain("6 PM");
+    },
+    { timeout: 5000 }
+  );
+};
+
+export const VisualLesson: Story = {
+  args: { content: visualLesson },
+  play: ({ canvasElement }) => expectVisualLesson(canvasElement),
+};
+
+export const VisualBlackboard: Story = {
+  args: { content: visualLesson, mode: "blackboard", enableScaling: true },
+  play: ({ canvasElement }) => expectVisualLesson(canvasElement),
+};
+
+export const DashedConnectors: Story = {
+  args: {
+    content: `<svg width="220" height="68" stroke="currentColor" stroke-width="3">
+      <g stroke-dasharray="5 3" stroke-dashoffset="2">
+        <path id="dashed" data-mf-draw d="M10 14 H210"/>
+      </g>
+      <path id="solid" data-mf-draw d="M10 46 H210"/>
+    </svg>`,
+  },
+  play: async ({ canvasElement }) => {
+    const doc = await waitFor(
+      () => {
+        const doc = canvasElement.querySelector("iframe")?.contentDocument;
+        const solid = doc?.querySelector<SVGPathElement>("#solid");
+        expect(solid).toBeTruthy();
+        const win = doc!.defaultView as Window & {
+          gsap: typeof import("gsap").gsap;
+        };
+        if (!win.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+          expect(solid!.style.strokeDasharray).toBeTruthy();
+          expect(win.gsap.isTweening(solid!)).toBe(false);
+        }
+        return doc!;
+      },
+      { timeout: 5000 }
+    );
+    const style = doc.defaultView!.getComputedStyle(
+      doc.querySelector("#dashed")!
+    );
+    expect(style.strokeDasharray).toBe("5px, 3px");
+    expect(style.strokeDashoffset).toBe("2px");
+  },
+};
+
+export const VisibleMotion: Story = {
+  args: {
+    content: `<div style="padding:24px">
+      <div data-mf-motion="compare" style="display:flex;gap:12px">
+        <div style="background:#d1fae5;padding:18px">First choice</div>
+        <div style="background:#dbeafe;padding:18px">Second choice</div>
+      </div>
+      <div id="track" style="margin:16px 0;width:200px;background:#eee">
+        <div data-mf-motion="bar" style="width:40%;height:14px;background:teal"></div>
+      </div>
+      <button>Next prediction</button>
+    </div>
+    <script>
+      document.querySelector('button').onclick = () => {
+        const bar = document.querySelector('#track > div');
+        const next = bar.cloneNode();
+        next.style.width = '75%';
+        bar.replaceWith(next);
+      };
+    </script>`,
+  },
+  play: async ({ canvasElement }) => {
+    const doc = await waitFor(
+      () => {
+        const doc = canvasElement.querySelector("iframe")?.contentDocument;
+        expect(doc?.querySelector("button")?.onclick).toBeTruthy();
+        return doc!;
+      },
+      { timeout: 5000 }
+    );
+    const win = doc.defaultView!;
+    const reduced = win.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const [first, second] = doc.querySelectorAll<HTMLElement>(
+      '[data-mf-motion="compare"] > div'
+    );
+    const bar = doc.querySelector<HTMLElement>("#track > div")!;
+    const bounds = () =>
+      [first, second].map((el) => [el.offsetLeft, el.offsetWidth]);
+    const layout = bounds();
+    if (!reduced) {
+      await waitFor(
+        () => {
+          const a = win.getComputedStyle(first);
+          const b = win.getComputedStyle(second);
+          // Opposing start poses alone would not prove the stagger is running.
+          expect(Number(a.opacity)).toBeGreaterThan(Number(b.opacity) + 0.1);
+          expect(Number(a.opacity)).toBeLessThan(1);
+          expect(
+            first
+              .getAnimations()
+              .some((effect) => effect.playState === "running")
+          ).toBe(true);
+        },
+        { timeout: 3500 }
+      );
+    }
+    await waitFor(
+      () => {
+        expect(
+          [first, second, bar].flatMap((el) => el.getAnimations())
+        ).toHaveLength(0);
+        expect(bar.getBoundingClientRect().width).toBeCloseTo(80, 0);
+      },
+      { timeout: 3500 }
+    );
+    expect(bounds()).toEqual(layout);
+    for (const item of [first, second]) {
+      expect(win.getComputedStyle(item).opacity).toBe("1");
+      expect(item.getBoundingClientRect().width).toBeCloseTo(
+        item.offsetWidth,
+        0
+      );
+    }
+    doc.querySelector("button")!.click();
+    const next = doc.querySelector<HTMLElement>("#track > div")!;
+    expect(next).not.toBe(bar);
+    if (!reduced) {
+      await waitFor(
+        () => {
+          const width = next.getBoundingClientRect().width;
+          expect(width).toBeGreaterThan(10);
+          expect(width).toBeLessThan(140);
+        },
+        { timeout: 3500 }
+      );
+    }
+    await waitFor(
+      () => {
+        expect(next.getBoundingClientRect().width).toBeCloseTo(150, 0);
+        expect(next.getAnimations()).toHaveLength(0);
+      },
+      { timeout: 3500 }
+    );
+  },
+};
+
+export const TallSequence: Story = {
+  args: {
+    content: `<div data-mf-motion="sequence" style="height:32000px;width:1000%">
+      <div>First step</div><div>Next step</div>
+    </div>`,
+  },
+  render: (args) => (
+    <div data-feed style={{ height: "90vh", overflowY: "auto" }}>
+      <div style={{ height: "88vh" }} />
+      <IframeSandbox {...args} />
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const feed = canvasElement.querySelector<HTMLElement>("[data-feed]")!;
+    const item = await waitFor(() => {
+      const doc = feed.querySelector("iframe")?.contentDocument;
+      const item = doc?.querySelector("[data-mf-motion] > div");
+      expect(item).toBeTruthy();
+      return item!;
+    });
+    const win = item.ownerDocument.defaultView!;
+    if (win.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    await waitFor(() =>
+      expect(item.getAnimations()[0]?.playState).toBe("paused")
+    );
+    // The first iframe measurement can still leave the feed unscrollable.
+    await waitFor(() =>
+      expect(feed.scrollHeight).toBeGreaterThan(feed.clientHeight * 2)
+    );
+    // Give the observer a frame to report the leading edge before scrolling.
+    await new Promise<void>((resolve) =>
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
+    );
+    feed.scrollTop = feed.clientHeight;
+    await waitFor(
+      () => expect(item.getAnimations()[0]?.playState).toBe("running"),
+      { timeout: 2500 }
+    );
+  },
+};
+
+export const ScriptedMotion: Story = {
+  args: {
+    content: `<div style="padding:24px"><button>Add a word</button></div>
+    <script>
+      document.querySelector('button').onclick = (event) => {
+        const word = document.createElement('strong');
+        word.style.display = 'inline-block';
+        word.dataset.mfMotion = 'pop';
+        word.textContent = 'Next';
+        event.target.after(word);
+      };
+    </script>`,
+  },
+  play: async ({ canvasElement }) => {
+    const doc = await waitFor(() => {
+      const doc = canvasElement.querySelector("iframe")?.contentDocument;
+      expect(doc?.querySelector("button")?.onclick).toBeTruthy();
+      return doc!;
+    });
+    doc.querySelector("button")!.click();
+    const word = doc.querySelector("strong")!;
+    const reduced = doc.defaultView!.matchMedia(
+      "(prefers-reduced-motion: reduce)"
+    ).matches;
+    if (!reduced) {
+      await waitFor(() => {
+        expect(word.getAnimations()[0]?.playState).toBe("running");
+      });
+    }
+    await waitFor(() => expect(word.getAnimations()).toHaveLength(0), {
+      timeout: 2500,
+    });
+    expect(word.textContent).toBe("Next");
+  },
+};
+
+export const InlineMotion: Story = {
+  args: {
+    content: `<button onclick="
+      const word = document.createElement('strong');
+      word.style.display = 'inline-block';
+      word.dataset.mfMotion = 'pop';
+      word.textContent = 'Next';
+      this.after(word);
+    ">Add a word</button>`,
+  },
+  play: ScriptedMotion.play,
+};
+
+export const LessonControlState: Story = {
+  args: {
+    content: `<article onclick="void 0"><a href="#exercise" id="help" onclick="return true">Help</a></article>
+      <button id="start" inert>Finish exercise</button>
+      <button id="next">Continue</button>
+      <script nomodule src="data:text/javascript,void%200"></script>
+      <script>
+        void window.gsap;
+        (() => {
+          const start = document.getElementById('start');
+          const next = document.getElementById('next');
+          const help = document.getElementById('help');
+          help.focus();
+          help.dataset.focusedDuringSetup = String(document.activeElement === help);
+          start.inert = false;
+          start.focus();
+          start.dataset.focusedDuringSetup = String(document.activeElement === start);
+          next.inert = true;
+          start.onclick = () => { next.inert = false; };
+        })();
+      </script>`,
+  },
+  play: async ({ canvasElement }) => {
+    const doc = await waitFor(
+      () => {
+        const doc = canvasElement.querySelector("iframe")?.contentDocument;
+        expect(doc?.getElementById("start")?.onclick).toBeTruthy();
+        return doc!;
+      },
+      { timeout: 5000 }
+    );
+    const start = doc.getElementById("start")!;
+    const next = doc.getElementById("next")!;
+    expect(doc.getElementById("help")?.dataset.focusedDuringSetup).toBe("true");
+    expect(start.dataset.focusedDuringSetup).toBe("false");
+    start.focus();
+    expect(doc.activeElement).toBe(start);
+    next.focus();
+    expect(doc.activeElement).toBe(start);
+    start.click();
+    next.focus();
+    expect(doc.activeElement).toBe(next);
+  },
+};
+
+export const AuthoredAnimationCleanup: Story = {
+  args: {
+    content: `<p id="pulse">First screen</p><button>Start another animation</button>
+    <script>
+      gsap.to('#pulse', {id: 'pulse', opacity: 0.2, duration: 10, repeat: -1});
+      document.querySelector('button').onclick = () => {
+        gsap.timeline({id: 'later', repeat: -1}).to('#pulse', {x: 40, duration: 10});
+      };
+    </script>`,
+  },
+  render: function Render(args) {
+    const [content, setContent] = useState(args.content);
+    const next = `<p id="next">Next screen</p>
+      <script>gsap.to('#next', {id: 'fresh', x: 40, duration: 10});</script>`;
+    return (
+      <div>
+        <button onClick={() => setContent(next)}>Replace screen</button>
+        <IframeSandbox {...args} content={content} />
+      </div>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const frame = await waitFor(
+      () => {
+        const frame = canvasElement.querySelector("iframe");
+        expect(
+          frame?.contentDocument?.querySelector("button")?.onclick
+        ).toBeTruthy();
+        return frame!;
+      },
+      { timeout: 5000 }
+    );
+    const { gsap } = frame.contentWindow as Window & {
+      gsap: typeof import("gsap").gsap;
+    };
+    frame.contentDocument!.querySelector("button")!.click();
+    await waitFor(() => {
+      expect(gsap.getById("pulse")?.isActive()).toBe(true);
+      expect(gsap.getById("later")?.isActive()).toBe(true);
+    });
+    await userEvent.click(canvasElement.querySelector("button")!);
+    await waitFor(() => {
+      expect(gsap.getById("fresh")?.isActive()).toBe(true);
+    });
+    expect(canvasElement.querySelector("iframe")).toBe(frame);
+    expect(Boolean(gsap.getById("pulse"))).toBe(false);
+    expect(Boolean(gsap.getById("later"))).toBe(false);
+  },
+};

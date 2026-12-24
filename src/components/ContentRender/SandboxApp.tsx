@@ -6,6 +6,7 @@ import {
   type MarkdownFlowLocale,
 } from "../../lib/locale";
 import { getContentRenderLocaleTexts } from "./contentRenderI18n";
+import { watchSandboxMotion } from "./sandbox-motion";
 import type { ScalingWindow } from "./utils/iframe-scaling";
 import {
   isAnchorElement,
@@ -16,6 +17,8 @@ import {
 
 export interface SandboxAppProps {
   html: string;
+  /** Install icons and annotations before running a screen's scripts. */
+  visualsReady?: Promise<((container: HTMLElement) => () => void) | undefined>;
   locale?: MarkdownFlowLocale;
   /** Overrides the wrapper language without changing authored HTML language. */
   lang?: string;
@@ -49,6 +52,35 @@ const IMAGE_REUSE_ATTRIBUTES = [
 ];
 
 const RESOURCE_SETTLE_MS = 400;
+const SCRIPT_READY_TIMEOUT_MS = 5000;
+const SCRIPT_CONTROL_SELECTOR =
+  'button, input, select, textarea, [role="button"]:not(a[href]), [onclick][tabindex]:not(a[href])';
+
+// The lesson owns each control's inert state, including changes made while
+// scripts run. Only the renderer's container carries the temporary lock.
+const holdScriptControls = (container: HTMLElement) => {
+  const win = container.ownerDocument.defaultView;
+  container.setAttribute("data-mf-scripts-pending", "");
+
+  // Older engines lack CSS interactivity. Capture events on the container
+  // so controls inserted during setup are covered without changing their DOM.
+  const events = win?.CSS?.supports?.("interactivity", "inert")
+    ? []
+    : ["focus", "pointerdown", "mousedown", "click", "keydown", "keyup"];
+  const block = (event: Event) => {
+    const target = event.target as HTMLElement | null;
+    const control = target?.closest?.(SCRIPT_CONTROL_SELECTOR);
+    if (!control || !container.contains(control)) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    if (event.type === "focus") target?.blur?.();
+  };
+  events.forEach((type) => container.addEventListener(type, block, true));
+  return () => {
+    container.removeAttribute("data-mf-scripts-pending");
+    events.forEach((type) => container.removeEventListener(type, block, true));
+  };
+};
 
 const getImageReuseKey = (image: HTMLImageElement) =>
   IMAGE_REUSE_ATTRIBUTES.map(
@@ -111,6 +143,7 @@ const reuseRenderedImages = (
 
 const SandboxApp: React.FC<SandboxAppProps & { hasPendingHtml?: boolean }> = ({
   html,
+  visualsReady,
   hasPendingHtml = false,
   locale,
   dir,
@@ -148,6 +181,9 @@ const SandboxApp: React.FC<SandboxAppProps & { hasPendingHtml?: boolean }> = ({
     styleEl.textContent = `
       .sandbox-wrapper { align-items: center; }
       .sandbox-container { position: relative; width: 100%; }
+      .sandbox-container[data-mf-scripts-pending] :is(${SCRIPT_CONTROL_SELECTOR}) {
+        interactivity: inert !important;
+      }
       .sandbox-container svg,
       .sandbox-container img { display: block; margin-left: auto; margin-right: auto; }
       /* Hide scroll UI without removing scroll semantics. Content roots with
@@ -219,8 +255,15 @@ const SandboxApp: React.FC<SandboxAppProps & { hasPendingHtml?: boolean }> = ({
         Array.from(node.attributes).forEach((attr) => {
           replacement.setAttribute(attr.name, attr.value);
         });
-        replacement.textContent = node.textContent || "";
-        resourceQueue.push(replacement);
+        // Module-capable browsers skip classic nomodule scripts without
+        // firing load or error, so they must not hold up lesson setup.
+        if (
+          !replacement.noModule ||
+          replacement.type.trim().toLowerCase() === "module"
+        ) {
+          replacement.textContent = node.textContent || "";
+          resourceQueue.push(replacement);
+        }
       }
       node.remove();
     });
@@ -278,14 +321,67 @@ const SandboxApp: React.FC<SandboxAppProps & { hasPendingHtml?: boolean }> = ({
       });
     }
 
+    // Apply leading styles immediately. Later styles must not change the
+    // layout seen by an earlier script while the toolkit loads.
+    const appendStyle = (node: HTMLElement) => {
+      doc.head?.appendChild(node);
+      appendedStylesRef.current.push(node as HTMLStyleElement);
+    };
+    const pendingResources: HTMLElement[] = [];
     resourceQueue.forEach((node) => {
-      if (node.tagName.toLowerCase() === "style") {
-        doc.head?.appendChild(node);
-        appendedStylesRef.current.push(node as HTMLStyleElement);
-        return;
+      if (node.localName === "script" && !shouldExecuteScripts) return;
+      if (node.localName === "style" && !pendingResources.length) {
+        appendStyle(node);
+      } else {
+        pendingResources.push(node);
       }
+    });
 
-      if (shouldExecuteScripts) {
+    // Inline event handlers can add marked items even without a script tag.
+    const stopMotion = watchSandboxMotion(container);
+    // Leave static text, native links and authored inert states alone while
+    // script-dependent controls wait for their handlers.
+    const externalScripts = new Set(
+      pendingResources.filter(
+        (node): node is HTMLScriptElement =>
+          node.localName === "script" && node.hasAttribute("src")
+      )
+    );
+    let unlockControls: (() => void) | undefined;
+    const forgetScript = (script: HTMLScriptElement) => {
+      script.removeEventListener("load", onScriptSettled);
+      script.removeEventListener("error", onScriptSettled);
+      externalScripts.delete(script);
+    };
+    const onScriptSettled = (event: Event) => {
+      forgetScript(event.currentTarget as HTMLScriptElement);
+      if (!externalScripts.size) releaseControls();
+    };
+    const releaseControls = () => {
+      window.clearTimeout(scriptTimer);
+      externalScripts.forEach(forgetScript);
+      unlockControls?.();
+      unlockControls = undefined;
+    };
+    let scriptTimer: number | undefined;
+    let cancelWait: (() => void) | undefined;
+    let cancelled = false;
+    let disposeVisuals: (() => void) | undefined;
+    const activate = (prepare?: (root: HTMLElement) => () => void) => {
+      if (cancelled) return;
+      window.clearTimeout(scriptTimer);
+      cancelWait = undefined;
+      try {
+        disposeVisuals = prepare?.(container);
+      } catch {
+        // A failed optional effect must not leave the screen inert.
+      }
+      externalScripts.forEach((script) => {
+        script.addEventListener("load", onScriptSettled);
+        script.addEventListener("error", onScriptSettled);
+      });
+      pendingResources.forEach((node) => {
+        if (node.localName === "style") return appendStyle(node);
         const scriptNode = node as HTMLScriptElement;
         const scriptText = scriptNode.textContent || "";
         const shouldValidate = !scriptNode.src;
@@ -301,28 +397,88 @@ const SandboxApp: React.FC<SandboxAppProps & { hasPendingHtml?: boolean }> = ({
           }
         }
 
+        // Dynamic scripts default to async. Keep dependency order unless
+        // the lesson explicitly opted into asynchronous execution.
+        if (
+          scriptNode.hasAttribute("src") &&
+          !scriptNode.hasAttribute("async")
+        ) {
+          scriptNode.async = false;
+        }
         try {
           body.appendChild(scriptNode);
           appendedScriptsRef.current.push(scriptNode);
         } catch {
+          forgetScript(scriptNode);
           scriptNode.remove();
         }
+      });
+      if (externalScripts.size) {
+        scriptTimer = window.setTimeout(
+          releaseControls,
+          SCRIPT_READY_TIMEOUT_MS
+        );
       } else {
-        // Defer execution until all script tags are fully received
-        node.remove();
+        releaseControls();
       }
-    });
-    markRenderedContentFromContainer();
-    if (enableScaling) {
-      const win = container.ownerDocument?.defaultView as ScalingWindow | null;
-      win?.__mdf_triggerFitContent?.();
+      markRenderedContentFromContainer();
+      if (enableScaling) {
+        const win = container.ownerDocument
+          ?.defaultView as ScalingWindow | null;
+        win?.__mdf_triggerFitContent?.();
+      }
+    };
+    // Leave ordinary lessons independent of the asynchronous toolkit import.
+    const needsToolkit =
+      container.querySelector(
+        "i[data-lucide], span[data-mf-mark], svg path[data-mf-draw]"
+      ) ||
+      pendingResources.some(
+        (script) =>
+          script.localName === "script" &&
+          (script.hasAttribute("src") ||
+            /\b(?:gsap|RoughNotation|DrawSVGPlugin|MotionPathPlugin|MorphSVGPlugin)\b/.test(
+              script.textContent || ""
+            ))
+      );
+    if (
+      externalScripts.size ||
+      (visualsReady && needsToolkit && shouldExecuteScripts && hasScripts)
+    ) {
+      unlockControls = holdScriptControls(container);
+    }
+    if (visualsReady && needsToolkit) {
+      // A stalled optional import must not prevent a lesson from starting.
+      // The race also prevents a late import from running the scripts twice.
+      const timeout = new Promise<undefined>((resolve) => {
+        cancelWait = () => resolve(undefined);
+        scriptTimer = window.setTimeout(cancelWait, SCRIPT_READY_TIMEOUT_MS);
+      });
+      void Promise.race([visualsReady, timeout]).then(activate, () =>
+        activate()
+      );
+    } else {
+      activate();
     }
 
     return () => {
+      cancelled = true;
+      cancelWait?.();
+      releaseControls();
+      stopMotion();
+      disposeVisuals?.();
+      // One GSAP instance belongs to this screen's iframe. Its timeline also
+      // owns animations started later by event handlers in authored scripts.
+      // The toolkit may have loaded after the setup timeout.
+      const win = doc.defaultView as
+        (Window & { gsap?: typeof import("gsap").gsap }) | null;
+      if (win?.frameElement && win !== window) {
+        win.gsap?.globalTimeline?.clear();
+      }
       scriptContentObserver?.disconnect();
       container.removeEventListener("click", handleLinkClick, true);
     };
-  }, [html, resetToken, enableScaling]);
+  }, [html, resetToken, enableScaling, visualsReady]);
 
   useEffect(() => {
     if (disableLoadingOverlay) {

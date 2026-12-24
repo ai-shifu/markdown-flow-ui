@@ -481,3 +481,35 @@ it("ignores stale external loads and bounds the wait for a stalled script", () =
     vi.useRealTimers();
   }
 });
+
+it("clears only the iframe timeline when GSAP arrives after the setup timeout", async () => {
+  vi.useFakeTimers();
+  const frame = document.body.appendChild(document.createElement("iframe"));
+  const clearFrame = vi.fn();
+  const clearParent = vi.fn();
+  vi.stubGlobal("gsap", { globalTimeline: { clear: clearParent } });
+  try {
+    const doc = frame.contentDocument!;
+    const { rerender, unmount } = render(
+      <SandboxApp
+        visualsReady={new Promise<undefined>(() => {})}
+        html="<script data-init>void window.gsap;</script>"
+      />,
+      { container: doc.body.appendChild(doc.createElement("div")) }
+    );
+    await act(async () => vi.advanceTimersByTimeAsync(5000));
+    expect(doc.querySelector("script[data-init]")).toBeTruthy();
+    Object.assign(frame.contentWindow!, {
+      gsap: { globalTimeline: { clear: clearFrame } },
+    });
+    rerender(<SandboxApp html="<p>Next screen</p>" />);
+    expect(clearFrame).toHaveBeenCalledOnce();
+    unmount();
+    render(<SandboxApp html="<p>Parent</p>" />).unmount();
+    expect(clearParent).not.toHaveBeenCalled();
+  } finally {
+    frame.remove();
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  }
+});

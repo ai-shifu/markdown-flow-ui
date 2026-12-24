@@ -366,17 +366,11 @@ const SandboxApp: React.FC<SandboxAppProps & { hasPendingHtml?: boolean }> = ({
     let scriptTimer: number | undefined;
     let cancelWait: (() => void) | undefined;
     let cancelled = false;
-    let screenTimeline: gsap.core.Timeline | undefined;
     let disposeVisuals: (() => void) | undefined;
     const activate = (prepare?: (root: HTMLElement) => () => void) => {
       if (cancelled) return;
       window.clearTimeout(scriptTimer);
       cancelWait = undefined;
-      const win = doc.defaultView as
-        (Window & { gsap?: typeof import("gsap").gsap }) | null;
-      if (win?.frameElement && win !== window) {
-        screenTimeline = win.gsap?.globalTimeline;
-      }
       try {
         disposeVisuals = prepare?.(container);
       } catch {
@@ -475,7 +469,12 @@ const SandboxApp: React.FC<SandboxAppProps & { hasPendingHtml?: boolean }> = ({
       disposeVisuals?.();
       // One GSAP instance belongs to this screen's iframe. Its timeline also
       // owns animations started later by event handlers in authored scripts.
-      screenTimeline?.clear();
+      // The toolkit may have loaded after the setup timeout.
+      const win = doc.defaultView as
+        (Window & { gsap?: typeof import("gsap").gsap }) | null;
+      if (win?.frameElement && win !== window) {
+        win.gsap?.globalTimeline?.clear();
+      }
       scriptContentObserver?.disconnect();
       container.removeEventListener("click", handleLinkClick, true);
     };

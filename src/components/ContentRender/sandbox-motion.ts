@@ -117,6 +117,10 @@ export function watchSandboxMotion(root: HTMLElement): () => void {
   const sizes = win.ResizeObserver
     ? new win.ResizeObserver(refresh)
     : undefined;
+  // A sibling can move a long group across the visibility cutoff without
+  // resizing it or crossing any area threshold. Only monitor layout changes
+  // while at least one group intersects the feed.
+  const layout = new win.MutationObserver(refresh);
   let listeners: AbortController | undefined;
   const track = (target: Element) => {
     if (intersecting.has(target)) return;
@@ -124,6 +128,19 @@ export function watchSandboxMotion(root: HTMLElement): () => void {
     sizes?.observe(target);
     if (listeners) return;
     listeners = new win.AbortController();
+    layout.observe(root, {
+      subtree: true,
+      childList: true,
+      characterData: true,
+      attributeFilter: ["style", "class", "hidden", "open", "width", "height"],
+    });
+    listeners.signal.addEventListener("abort", () => layout.disconnect());
+    for (const event of ["load", "transitionend", "animationend"]) {
+      root.addEventListener(event, refresh, {
+        capture: true,
+        signal: listeners.signal,
+      });
+    }
     for (const view of [win, win.frameElement?.ownerDocument.defaultView]) {
       view?.addEventListener("scroll", refresh, {
         capture: true,

@@ -177,3 +177,38 @@ it("requests fresh intersections as a clipped group or viewport resizes", () => 
   window.dispatchEvent(new Event("scroll"));
   expect(observe).toHaveBeenCalledTimes(4);
 });
+
+it.each(["style", "remove", "text", "load", "transitionend"])(
+  "rechecks a partly visible sequence after a sibling layout change (%s)",
+  async (change) => {
+    const { root, group, observe, intersect, animate, tick, stop } = lesson();
+    const spacer = root.ownerDocument.createElement("div");
+    spacer.textContent = "Introduction";
+    if (change !== "text") spacer.style.height = "300px";
+    root.prepend(spacer);
+    await Promise.resolve();
+    intersect(true, 16000, 600, 100);
+    const first = animate.mock.results[0].value;
+    expect(first.play).not.toHaveBeenCalled();
+
+    // The exposed area moves from 0.6% to 2.5%, below the first 5% threshold.
+    if (change === "style") spacer.style.height = "0px";
+    if (change === "remove") spacer.remove();
+    if (change === "text") spacer.firstChild!.textContent = "";
+    if (change === "load" || change === "transitionend") {
+      spacer.dispatchEvent(new Event(change));
+    }
+    await Promise.resolve();
+    expect(observe).toHaveBeenCalledTimes(2);
+    expect(observe).toHaveBeenLastCalledWith(group);
+    intersect(true, 16000, 600, 400);
+    tick(100, 150);
+    tick(280, 150);
+    expect(first.play).toHaveBeenCalledOnce();
+
+    root.classList.add("later");
+    await Promise.resolve();
+    expect(observe).toHaveBeenCalledTimes(2);
+    stop();
+  }
+);

@@ -255,8 +255,15 @@ const SandboxApp: React.FC<SandboxAppProps & { hasPendingHtml?: boolean }> = ({
         Array.from(node.attributes).forEach((attr) => {
           replacement.setAttribute(attr.name, attr.value);
         });
-        replacement.textContent = node.textContent || "";
-        resourceQueue.push(replacement);
+        // Module-capable browsers skip classic nomodule scripts without
+        // firing load or error, so they must not hold up lesson setup.
+        if (
+          !replacement.noModule ||
+          replacement.type.trim().toLowerCase() === "module"
+        ) {
+          replacement.textContent = node.textContent || "";
+          resourceQueue.push(replacement);
+        }
       }
       node.remove();
     });

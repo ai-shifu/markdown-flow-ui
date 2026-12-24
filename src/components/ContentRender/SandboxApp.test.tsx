@@ -381,6 +381,52 @@ it("runs a lesson once when optional visuals never become ready in time", async 
   }
 });
 
+it("ignores classic nomodule scripts but waits for executable modules", () => {
+  const prototype = HTMLScriptElement.prototype;
+  const original = Object.getOwnPropertyDescriptor(prototype, "noModule");
+  Object.defineProperty(prototype, "noModule", {
+    configurable: true,
+    get() {
+      return this.hasAttribute("nomodule");
+    },
+  });
+  try {
+    const legacy = '<script nomodule src="legacy.js"></script>';
+    const button = "<button>Begin</button>";
+    const { rerender } = render(
+      <SandboxApp
+        visualsReady={new Promise<undefined>(() => {})}
+        html={button + legacy + "<script data-now>void 0;</script>"}
+      />
+    );
+    expect(document.querySelector("script[data-now]")).toBeTruthy();
+    const begin = screen.getByText("Begin");
+    begin.focus();
+    expect(document.activeElement).toBe(begin);
+    rerender(
+      <SandboxApp
+        html={
+          button +
+          legacy +
+          '<script type="module" nomodule src="modern.js"></script>'
+        }
+      />
+    );
+    const next = screen.getByText("Begin");
+    next.focus();
+    expect(document.activeElement).not.toBe(next);
+    document
+      .querySelector('script[src="modern.js"]')!
+      .dispatchEvent(new Event("load"));
+    next.focus();
+    expect(document.activeElement).toBe(next);
+    rerender(<SandboxApp html="" />);
+  } finally {
+    if (original) Object.defineProperty(prototype, "noModule", original);
+    else Reflect.deleteProperty(prototype, "noModule");
+  }
+});
+
 it("unlocks controls when all external scripts have loaded or failed", async () => {
   const { rerender } = render(
     <SandboxApp

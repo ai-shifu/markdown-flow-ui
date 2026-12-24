@@ -807,6 +807,7 @@ export const LessonControlState: Story = {
     content: `<article onclick="void 0"><a href="#exercise" id="help" onclick="return true">Help</a></article>
       <button id="start" inert>Finish exercise</button>
       <button id="next">Continue</button>
+      <script nomodule src="data:text/javascript,void%200"></script>
       <script>
         void window.gsap;
         (() => {

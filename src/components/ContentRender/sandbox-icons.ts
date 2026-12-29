@@ -1,97 +1,15 @@
-import {
-  createElement as createIcon,
-  type IconNode,
-  ArrowDown,
-  ArrowRight,
-  BookOpen,
-  Bot,
-  Brain,
-  Calculator,
-  ChartColumn,
-  Check,
-  CircleCheck,
-  Clock,
-  Code,
-  Cpu,
-  Database,
-  Ear,
-  Eye,
-  FileText,
-  Globe,
-  GraduationCap,
-  Image,
-  Layers,
-  Lightbulb,
-  ListChecks,
-  Lock,
-  MessageCircle,
-  MessageSquare,
-  Mic,
-  Network,
-  Puzzle,
-  Scale,
-  ScanSearch,
-  Search,
-  Settings,
-  ShieldCheck,
-  Sparkles,
-  Target,
-  TriangleAlert,
-  User,
-  Users,
-  Workflow,
-  Zap,
-} from "lucide";
-
-// Explicit imports keep the rest of the icon set out of the sandbox bundle.
-const icons = new Map<string, IconNode>([
-  ["arrow-down", ArrowDown],
-  ["arrow-right", ArrowRight],
-  ["book-open", BookOpen],
-  ["bot", Bot],
-  ["brain", Brain],
-  ["calculator", Calculator],
-  ["chart-column", ChartColumn],
-  ["check", Check],
-  ["circle-check", CircleCheck],
-  ["clock", Clock],
-  ["code", Code],
-  ["cpu", Cpu],
-  ["database", Database],
-  ["ear", Ear],
-  ["eye", Eye],
-  ["file-text", FileText],
-  ["globe", Globe],
-  ["graduation-cap", GraduationCap],
-  ["image", Image],
-  ["layers", Layers],
-  ["lightbulb", Lightbulb],
-  ["list-checks", ListChecks],
-  ["lock", Lock],
-  ["message-circle", MessageCircle],
-  ["message-square", MessageSquare],
-  ["mic", Mic],
-  ["network", Network],
-  ["puzzle", Puzzle],
-  ["scale", Scale],
-  ["scan-search", ScanSearch],
-  ["search", Search],
-  ["settings", Settings],
-  ["shield-check", ShieldCheck],
-  ["sparkles", Sparkles],
-  ["target", Target],
-  ["triangle-alert", TriangleAlert],
-  ["user", User],
-  ["users", Users],
-  ["workflow", Workflow],
-  ["zap", Zap],
-]);
+import { createElement as createIcon, icons } from "lucide";
 
 /** Fill decorative placeholders without replacing authored text or modifying other SVGs. */
 export function renderSandboxIcons(container: HTMLElement): void {
   container.querySelectorAll("i[data-lucide]:empty").forEach((element) => {
-    const node = icons.get(element.getAttribute("data-lucide") ?? "");
-    if (!node) return;
+    // Lucide exports PascalCase names, including aliases for older lessons.
+    const name = element.getAttribute("data-lucide") ?? "";
+    const key = name.replace(/(?:^|-)([a-z0-9])/g, (_, letter: string) =>
+      letter.toUpperCase()
+    );
+    if (!Object.prototype.hasOwnProperty.call(icons, key)) return;
+    const node = icons[key as keyof typeof icons];
     element.appendChild(
       createIcon(node, {
         "aria-hidden": "true",

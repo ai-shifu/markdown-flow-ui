@@ -104,10 +104,14 @@ blackboard modes. Keep the meaning in the text so it survives without scripts.
 </div>
 ```
 
-The renderer fills empty `i[data-lucide]` tags with decorative SVGs from
-[40 supported icons](https://github.com/ai-shifu/markdown-flow-ui/blob/4eda56fcab26bfc68125d9524e4a65121201a0b4/src/components/ContentRender/sandbox-icons.ts).
-Unknown names and nonempty tags stay unchanged. Use `data-mf-mark="circle"`
-for a short value or `data-mf-mark="underline"` for a phrase. Add
+Use an empty tag such as `<i data-lucide="cloud-rain"></i>` with a visible
+label. The first empty placeholder loads the full [Lucide catalog](https://lucide.dev/icons/)
+from the local package. All frames on the page share the download. The renderer
+fills icons before running lesson scripts and leaves unknown names, nonempty
+tags and custom SVGs untouched. Labels remain readable if loading fails.
+
+Use `data-mf-mark="circle"` for a short value or `data-mf-mark="underline"`
+for a phrase. Add
 `data-mf-draw` to an SVG `<path>` with a solid stroke to trace it once. Dashed
 paths retain their original pattern and offset.
 

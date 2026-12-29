@@ -538,7 +538,7 @@ const visualLesson = `
 <div style="background:#f4f8ef; color:#18392f; padding:2em; font:1.2em/1.5 system-ui">
   <div style="font-weight:650"><i data-lucide="book-open"></i> Find a source before answering</div>
   <div style="display:flex;align-items:center;gap:1em;margin:1em 0">
-    <span><i data-lucide="search"></i> Query</span>
+    <span><i data-lucide="library"></i> Query</span>
     <svg viewBox="0 0 130 20" width="25%" style="margin:0" aria-hidden="true">
       <path id="route" d="M4 10 H124 M116 3 L124 10 L116 17" fill="none" stroke="#35786a" stroke-width="3"/>
     </svg>
@@ -548,7 +548,7 @@ const visualLesson = `
 </div>
 <script>
   (() => {
-    const icon = document.querySelector('i[data-lucide="search"] svg');
+    const icon = document.querySelector('i[data-lucide="library"] svg');
     const source = document.getElementById('source');
     if (!icon || !gsap.plugins.drawSVG || !gsap.plugins.motionPath || !gsap.plugins.morphSVG) return;
     if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {

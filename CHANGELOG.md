@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.17 - Unreleased
+
+### Added
+
+- Use the full local Lucide catalog in HTML screens. The first empty icon
+  placeholder loads the catalog once for all screens on the page. Existing
+  icon names and inline SVGs continue to work.
+
 ## 0.3.16 - 2026-12-24
 
 ### Added

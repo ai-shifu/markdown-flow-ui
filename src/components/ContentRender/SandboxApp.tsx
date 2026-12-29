@@ -17,7 +17,7 @@ import {
 
 export interface SandboxAppProps {
   html: string;
-  /** Install icons and annotations before running a screen's scripts. */
+  /** Install annotations and drawing effects before running a screen's scripts. */
   visualsReady?: Promise<((container: HTMLElement) => () => void) | undefined>;
   locale?: MarkdownFlowLocale;
   /** Overrides the wrapper language without changing authored HTML language. */
@@ -34,6 +34,21 @@ export interface SandboxAppProps {
   enableScaling?: boolean;
   disableLoadingOverlay?: boolean;
 }
+
+type IconRenderer = (typeof import("./sandbox-icons"))["renderSandboxIcons"];
+let iconsPromise: Promise<IconRenderer | undefined> | undefined;
+
+// Share one request across frames. Later screens can retry a failed download.
+const loadSandboxIcons = () => {
+  iconsPromise ??= import("./sandbox-icons").then(
+    (module) => module.renderSandboxIcons,
+    () => {
+      iconsPromise = undefined;
+      return undefined;
+    }
+  );
+  return iconsPromise;
+};
 
 const IMAGE_REUSE_ATTRIBUTES = [
   "src",
@@ -367,10 +382,18 @@ const SandboxApp: React.FC<SandboxAppProps & { hasPendingHtml?: boolean }> = ({
     let cancelWait: (() => void) | undefined;
     let cancelled = false;
     let disposeVisuals: (() => void) | undefined;
-    const activate = (prepare?: (root: HTMLElement) => () => void) => {
+    const activate = (
+      prepare?: (root: HTMLElement) => () => void,
+      renderIcons?: IconRenderer
+    ) => {
       if (cancelled) return;
       window.clearTimeout(scriptTimer);
       cancelWait = undefined;
+      try {
+        renderIcons?.(container);
+      } catch {
+        // The visible labels and other effects still work without icons.
+      }
       try {
         disposeVisuals = prepare?.(container);
       } catch {
@@ -429,6 +452,10 @@ const SandboxApp: React.FC<SandboxAppProps & { hasPendingHtml?: boolean }> = ({
       }
     };
     // Leave ordinary lessons independent of the asynchronous toolkit import.
+    const iconsReady = container.querySelector("i[data-lucide]:empty")
+      ? loadSandboxIcons()
+      : undefined;
+    // Icon lessons can create annotations in inline handlers without a script tag.
     const needsToolkit =
       container.querySelector(
         "i[data-lucide], span[data-mf-mark], svg path[data-mf-draw]"
@@ -441,22 +468,25 @@ const SandboxApp: React.FC<SandboxAppProps & { hasPendingHtml?: boolean }> = ({
               script.textContent || ""
             ))
       );
+    const toolkitReady = needsToolkit ? visualsReady : undefined;
+    const waiting = iconsReady || toolkitReady;
     if (
       externalScripts.size ||
-      (visualsReady && needsToolkit && shouldExecuteScripts && hasScripts)
+      (waiting && shouldExecuteScripts && hasScripts)
     ) {
       unlockControls = holdScriptControls(container);
     }
-    if (visualsReady && needsToolkit) {
-      // A stalled optional import must not prevent a lesson from starting.
-      // The race also prevents a late import from running the scripts twice.
+    if (waiting) {
+      // Use one deadline for both imports. A stalled module must not discard
+      // the other effects or run the lesson scripts a second time.
       const timeout = new Promise<undefined>((resolve) => {
         cancelWait = () => resolve(undefined);
         scriptTimer = window.setTimeout(cancelWait, SCRIPT_READY_TIMEOUT_MS);
       });
-      void Promise.race([visualsReady, timeout]).then(activate, () =>
-        activate()
-      );
+      void Promise.all([
+        Promise.race([toolkitReady, timeout]).catch(() => undefined),
+        Promise.race([iconsReady, timeout]),
+      ]).then(([prepare, renderIcons]) => activate(prepare, renderIcons));
     } else {
       activate();
     }

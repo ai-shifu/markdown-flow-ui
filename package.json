@@ -82,7 +82,7 @@
     "js-yaml": "4.3.2",
     "jsdom": "26.1.0",
     "lint-staged": "^17.6.0",
-    "lucide": "1.61.0",
+    "lucide": "1.96.0",
     "markdownlint-cli": "^0.50.0",
     "next": "15.5.29",
     "playwright": "^1.54.1",
@@ -222,7 +222,7 @@
       ]
     }
   },
-  "version": "0.3.16",
+  "version": "0.3.17",
   "type": "module",
   "exports": {
     ".": {

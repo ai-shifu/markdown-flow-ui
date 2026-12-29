@@ -5,7 +5,6 @@ import drawSvgScript from "gsap/dist/DrawSVGPlugin.min.js?raw";
 import motionPathScript from "gsap/dist/MotionPathPlugin.min.js?raw";
 import morphSvgScript from "gsap/dist/MorphSVGPlugin.min.js?raw";
 import roughNotationScript from "rough-notation/lib/rough-notation.iife.js?raw";
-import { renderSandboxIcons } from "./sandbox-icons";
 import { refreshTailwindRuntime } from "./utils/tailwind-runtime";
 
 export { refreshTailwindRuntime };
@@ -19,7 +18,6 @@ type VisualWindow = Window & {
 
 /** Prepare one HTML revision. Rough Notation owns window listeners as well as SVGs. */
 export function prepareSandboxVisuals(container: HTMLElement): () => void {
-  renderSandboxIcons(container);
   const win = container.ownerDocument.defaultView as VisualWindow | null;
   const api = win?.RoughNotation;
   if (!api || !win) return () => {};

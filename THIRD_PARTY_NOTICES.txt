@@ -7,7 +7,7 @@ Copyright 2026, GreenSock. All rights reserved.
 Subject to the terms at https://gsap.com/standard-license.
 Author: Jack Doyle, jack@greensock.com
 
-Lucide 1.61.0
+Lucide 1.96.0
 https://lucide.dev/
 
 ISC License

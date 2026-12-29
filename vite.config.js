@@ -1,3 +1,4 @@
+import { createRequire } from "node:module";
 import { existsSync } from "node:fs";
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
@@ -64,9 +65,15 @@ export default defineConfig({
   ],
 
   resolve: {
-    alias: {
-      "@": resolve(__dirname, "src"),
-    },
+    alias: [
+      { find: "@", replacement: resolve(__dirname, "src") },
+      // With preserveModules, the ESM barrel emits one file per icon per
+      // format. Keep Lucide's prebundled catalog behind the dynamic import.
+      {
+        find: /^lucide$/,
+        replacement: createRequire(import.meta.url).resolve("lucide"),
+      },
+    ],
   },
 
   build: {

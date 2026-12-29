@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readdirSync } from "node:fs";
+import { sep } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { build } from "vite";
@@ -7,9 +8,13 @@ import { build } from "vite";
 const dist = new URL("../../dist/", import.meta.url);
 
 test("ships the Lucide catalog without publishing a module per icon", () => {
-  const files = readdirSync(new URL("node_modules/lucide/", dist), {
-    recursive: true,
-  }).filter((file) => /\.(?:js|cjs)$/.test(file));
+  // npm emits a flat tree while pnpm nests Lucide under its virtual store.
+  const files = readdirSync(dist, { recursive: true }).filter(
+    (file) =>
+      file.includes(`node_modules${sep}lucide${sep}`) &&
+      /\.(?:js|cjs)$/.test(file)
+  );
+  assert.ok(files.length > 0, "Expected the bundled Lucide catalog");
   assert.ok(files.length < 100, `Shipped ${files.length} Lucide modules`);
 });
 

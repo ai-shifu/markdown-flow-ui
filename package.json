@@ -222,7 +222,7 @@
       ]
     }
   },
-  "version": "0.3.17",
+  "version": "0.3.17-dev.1",
   "type": "module",
   "exports": {
     ".": {

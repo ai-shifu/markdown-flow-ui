@@ -455,8 +455,11 @@ const SandboxApp: React.FC<SandboxAppProps & { hasPendingHtml?: boolean }> = ({
     const iconsReady = container.querySelector("i[data-lucide]:empty")
       ? loadSandboxIcons()
       : undefined;
+    // Icon lessons can create annotations in inline handlers without a script tag.
     const needsToolkit =
-      container.querySelector("span[data-mf-mark], svg path[data-mf-draw]") ||
+      container.querySelector(
+        "i[data-lucide], span[data-mf-mark], svg path[data-mf-draw]"
+      ) ||
       pendingResources.some(
         (script) =>
           script.localName === "script" &&

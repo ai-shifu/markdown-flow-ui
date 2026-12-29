@@ -9,6 +9,7 @@ afterEach(() => {
     .querySelectorAll("script[data-lesson]")
     .forEach((node) => node.remove());
   vi.useRealTimers();
+  document.querySelectorAll("iframe").forEach((frame) => frame.remove());
   vi.doUnmock("./sandbox-icons");
   vi.resetModules();
 });
@@ -55,6 +56,34 @@ it("loads icons only on demand and shares the import across active screens", asy
   first.rerender(<SandboxApp html={lesson} />);
   await waitFor(() => expect(renderIcons).toHaveBeenCalledTimes(2));
   expect(load).toHaveBeenCalledOnce();
+});
+
+it("removes annotations created by an icon button's inline handler on replacement", async () => {
+  const { prepareSandboxVisuals } = await import("./blackboard-vendor");
+  const { default: SandboxApp } = await import("./SandboxApp");
+  const show = vi.fn();
+  const remove = vi.fn();
+  const frame = document.createElement("iframe");
+  document.body.appendChild(frame);
+  Object.assign(frame.contentWindow!, {
+    RoughNotation: { annotate: () => ({ show, remove }) },
+  });
+  const visualsReady = Promise.resolve(prepareSandboxVisuals);
+  const { getByRole, rerender } = render(
+    <SandboxApp
+      visualsReady={visualsReady}
+      html={`<button onclick="RoughNotation.annotate(this, {type:'circle'}).show()"><i data-lucide="brain"></i>Think</button>`}
+    />,
+    { container: frame.contentDocument!.body }
+  );
+  const button = getByRole("button", { name: "Think" });
+  await waitFor(() => expect(button.querySelector("i svg")).toBeTruthy());
+  button.click();
+  expect(show).toHaveBeenCalledOnce();
+  expect(remove).not.toHaveBeenCalled();
+
+  rerender(<SandboxApp visualsReady={visualsReady} html="<p>Next</p>" />);
+  expect(remove).toHaveBeenCalledOnce();
 });
 
 it("keeps annotations and scripts available if the icon import fails", async () => {

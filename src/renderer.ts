@@ -114,3 +114,8 @@ export type {
 } from "./lib/interaction-defaults";
 export type { MarkdownFlowLocale } from "./lib/locale";
 export type { ImageInputOptions } from "./components/ContentRender/ImageInputGroup";
+
+export type {
+  InputActionProps,
+  RenderInputActions,
+} from "./components/ContentRender/InputActions";

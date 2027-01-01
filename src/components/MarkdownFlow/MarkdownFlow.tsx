@@ -6,6 +6,7 @@ import {
   type MarkdownFlowLocale,
 } from "../../lib/locale";
 import ContentRender from "../ContentRender";
+import type { RenderInputActions } from "../ContentRender/InputActions";
 import type { ImageInputOptions } from "../ContentRender/ImageInputGroup";
 import { CustomRenderBarProps, OnSendContentParams } from "../types";
 import "./markdownFlow.css";
@@ -14,6 +15,8 @@ export interface MarkdownFlowProps {
   initialContentList?: {
     content: string;
     isFinished?: boolean;
+    /** Stable, unique key for a draft when items move or reuse the same prompt. */
+    inputKey?: string;
     userInput?: string;
     defaultInputText?: string;
     defaultButtonText?: string;
@@ -21,6 +24,8 @@ export interface MarkdownFlowProps {
     readonly?: boolean;
     showImageInput?: boolean;
     imageInput?: ImageInputOptions;
+    /** Render optional text editing actions beside the active input. */
+    renderInputActions?: RenderInputActions;
     customRenderBar?: CustomRenderBarProps;
     onClickCustomButtonAfterContent?: () => void;
     dynamicInteractionFormat?: string;
@@ -51,6 +56,8 @@ export interface MarkdownFlowProps {
   showImageInput?: boolean;
   /** Controlled images for unfinished interactions; history uses each item. */
   imageInput?: ImageInputOptions;
+  /** Render optional text editing actions beside the active input. */
+  renderInputActions?: RenderInputActions;
 }
 
 const MarkdownFlow: React.FC<MarkdownFlowProps> = ({
@@ -68,6 +75,7 @@ const MarkdownFlow: React.FC<MarkdownFlowProps> = ({
   interactionDefaultValueOptions,
   showImageInput = false,
   imageInput,
+  renderInputActions,
 }) => {
   const imageDefaultsEnabled = showImageInput || Boolean(imageInput);
   const defaultValueOptions = React.useMemo(
@@ -89,13 +97,22 @@ const MarkdownFlow: React.FC<MarkdownFlowProps> = ({
         const beforeSend = beforeSendProp ?? (() => true);
         return (
           <ContentRender
-            key={index}
+            key={
+              contentInfo.inputKey == null
+                ? index
+                : "input-" + contentInfo.inputKey
+            }
             content={contentInfo.content}
             userInput={contentInfo.userInput}
             defaultInputText={contentInfo.defaultInputText}
             defaultButtonText={contentInfo.defaultButtonText}
             defaultSelectedValues={contentInfo.defaultSelectedValues}
             readonly={contentInfo.readonly}
+            renderInputActions={
+              isFinished
+                ? undefined
+                : (contentInfo.renderInputActions ?? renderInputActions)
+            }
             showImageInput={
               contentInfo.showImageInput ?? (!isFinished && showImageInput)
             }

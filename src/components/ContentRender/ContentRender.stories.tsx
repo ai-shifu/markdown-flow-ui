@@ -48,6 +48,35 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
+export const InputActions: Story = {
+  args: {
+    content: "?[First||Second||...Write a note]",
+    renderInputActions: ({ disabled, insertText }) => (
+      <button
+        type="button"
+        disabled={disabled}
+        onClick={() => insertText("draft")}
+      >
+        Insert draft
+      </button>
+    ),
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const field = (await canvas.findByRole("textbox")) as HTMLTextAreaElement;
+    const option = canvas.getByRole("checkbox", { name: "First" });
+    await userEvent.click(option);
+    await userEvent.type(field, "My old text");
+    field.setSelectionRange(3, 6);
+    const button = canvas.getByRole("button", { name: "Insert draft" });
+    await userEvent.click(button);
+    await expect(field).toHaveValue("My draft text");
+    await expect(field.selectionStart).toBe(8);
+    await expect(option).toBeChecked();
+    await expect(button).toHaveFocus();
+  },
+};
+
 export const TabPlaceholderPlayground: Story = {
   name: "Tab 填充体验",
   render: () => {

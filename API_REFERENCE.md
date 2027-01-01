@@ -450,3 +450,48 @@ const [value, setValue] = useState("");
   onAcceptPlaceholder={setValue}
 />;
 ```
+
+## Input actions
+
+Use `renderInputActions` to put an editing control inside each editable text
+input. It works with `ContentRender`, `MarkdownFlow`, `ScrollableMarkdownFlow`
+and the active interaction in `Slide`. For example, a host can offer a snippet
+without knowing how an answer is rendered.
+
+```tsx
+<MarkdownFlow
+  initialContentList={[{ inputKey: "q1", content: "?[...Describe your work]" }]}
+  renderInputActions={({ disabled, insertText }) => (
+    <button
+      type="button"
+      disabled={disabled}
+      onClick={() => insertText("My example")}
+    >
+      Insert example
+    </button>
+  )}
+/>
+```
+
+The renderer receives `InputActionProps` with the current `value`, an upload
+`disabled` flag and `insertText(text): boolean`. Insertion replaces the current
+selection or writes at the caret. It leaves focus, choices and attachments
+alone. The learner can edit before using the usual submit control. Insertion
+does not trigger `beforeSend` or `onSend`.
+
+For asynchronous work, keep the `insertText` callback from the start of that
+operation. A false result means the edit was rejected. Discard it instead of
+retrying on another field. Wait for the updated draft before inserting again.
+A second edit in the same batch returns false. Editing the text, changing
+choices or attachments, uploading, switching drafts or unmounting the input
+invalidates outstanding callbacks. Use a unique
+`inputKey` per list item for repeated prompts, or a React `key` on a standalone
+`ContentRender` when changing questions. A list item can override the shared
+renderer. Finished list items, read-only fields and choices without a text
+input have no actions.
+
+For standalone `MarkdownFlowInput`, pass a controlled `value` and
+`onValueChange` to enable actions. This callback handles typing and insertion.
+The existing `onChange` receives only native edits. Change `inputKey` when the
+same component starts a different draft. Tab completion and send shortcuts
+keep their existing behavior.

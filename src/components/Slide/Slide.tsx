@@ -1,3 +1,4 @@
+import type { RenderInputActions } from "../ContentRender/InputActions";
 import type { ImageInputOptions } from "../ContentRender/ImageInputGroup";
 import React, {
   memo,
@@ -199,6 +200,8 @@ type RenderSlideElementOptions = {
 interface InteractionOverlayCardProps {
   showImageInput?: boolean;
   imageInput?: ImageInputOptions;
+  /** Render optional text editing actions beside the active input. */
+  renderInputActions?: RenderInputActions;
   onPlaceholderAccepted?: () => void;
   dir?: ContentRenderProps["dir"];
   lang?: string;
@@ -239,6 +242,7 @@ const InteractionOverlayCard = memo(
   ({
     showImageInput,
     imageInput,
+    renderInputActions,
     content,
     title,
     dragHandleAriaLabel,
@@ -275,6 +279,7 @@ const InteractionOverlayCard = memo(
       <div className="slide-player__interaction-body">
         <ContentRender
           content={content}
+          renderInputActions={renderInputActions}
           showImageInput={showImageInput}
           imageInput={imageInput}
           locale={locale}
@@ -360,6 +365,8 @@ export interface SlideProps extends React.ComponentProps<"section"> {
   showImageInput?: boolean;
   /** Host-controlled upload state for the active interaction. */
   imageInput?: ImageInputOptions;
+  /** Render optional text editing actions beside the active input. */
+  renderInputActions?: RenderInputActions;
   onSend?: (content: OnSendContentParams, element?: Element) => void;
   /** Observes an accepted interaction Tab completion without receiving text. */
   onPlaceholderAccepted?: () => void;
@@ -429,6 +436,7 @@ const Slide: React.FC<SlideProps> = ({
   interactionDefaultValueOptions,
   showImageInput = false,
   imageInput,
+  renderInputActions,
   onSend,
   onPlaceholderAccepted,
   onPlayerVisibilityChange,
@@ -2786,6 +2794,8 @@ const Slide: React.FC<SlideProps> = ({
             style={interactionOverlayStyle}
           >
             <InteractionOverlayCard
+              key={activeInteractionElement?.sequence_number ?? currentIndex}
+              renderInputActions={renderInputActions}
               showImageInput={showImageInput}
               imageInput={
                 imageInput ??

@@ -7,7 +7,7 @@ import { Checkbox } from "../../ui/checkbox";
 import MarkdownFlowInput from "../MarkdownFlowInput";
 import { ImageInputGroup, type ImageInputOptions } from "../ImageInputGroup";
 import { acceptPlaceholder } from "../utils/accept-placeholder";
-import { InputGroupTextarea } from "../../ui/inputGroup/input-group";
+import { DraftTextarea, type RenderInputActions } from "../InputActions";
 import type { MarkdownFlowLocale } from "../../../lib/locale";
 import { cn } from "../../../lib/utils";
 import { getContentRenderLocaleTexts } from "../contentRenderI18n";
@@ -28,6 +28,7 @@ interface CustomVariableNode {
 interface CustomVariableProps {
   showImageInput?: boolean;
   imageInput?: ImageInputOptions;
+  renderInputActions?: RenderInputActions;
   /** Explicit direction for nested input controls. */
   dir?: React.HTMLAttributes<HTMLDivElement>["dir"];
   /** Explicit language for nested input controls. */
@@ -52,15 +53,16 @@ interface ComponentsWithCustomVariable extends Components {
 // Multi select section( with checkboxes and input)
 interface MultiSelectSectionProps extends Pick<
   CustomVariableProps,
-  "showImageInput" | "imageInput"
+  "showImageInput" | "imageInput" | "renderInputActions"
 > {
+  inputKey?: string;
   node: CustomVariableNode;
   readonly?: boolean;
   selectedValues: string[];
   inputValue: string;
   confirmButtonText: string;
   handleCheckboxChange: (value: string, checked: boolean) => void;
-  handleInputChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => void;
+  onValueChange: (value: string) => void;
   handleKeyDown: (event: React.KeyboardEvent<HTMLTextAreaElement>) => void;
   handleConfirmClick: () => void;
   locale?: MarkdownFlowLocale;
@@ -73,11 +75,13 @@ const MultiSelectSection = ({
   inputValue,
   confirmButtonText,
   handleCheckboxChange,
-  handleInputChange,
+  onValueChange,
   handleKeyDown,
   handleConfirmClick,
   showImageInput,
   imageInput,
+  renderInputActions,
+  inputKey,
   locale,
 }: MultiSelectSectionProps) => {
   const placeholder = node.properties?.placeholder;
@@ -137,11 +141,14 @@ const MultiSelectSection = ({
               imageInput={imageInput}
               className="flex-1"
             >
-              <InputGroupTextarea
+              <DraftTextarea
+                renderInputActions={renderInputActions}
+                actionKey={inputKey}
+                imageInput={imageInput}
                 disabled={readonly}
                 placeholder={placeholder}
                 value={inputValue}
-                onChange={handleInputChange}
+                onValueChange={onValueChange}
                 onKeyDown={handleKeyDown}
                 className="text-sm px-3"
                 title={placeholder}
@@ -160,8 +167,9 @@ const MultiSelectSection = ({
 // Single select section( with buttons and input)
 interface SingleSelectSectionProps extends Pick<
   CustomVariableProps,
-  "showImageInput" | "imageInput"
+  "showImageInput" | "imageInput" | "renderInputActions"
 > {
+  inputKey?: string;
   dir?: CustomVariableProps["dir"];
   lang?: string;
   node: CustomVariableNode;
@@ -170,7 +178,7 @@ interface SingleSelectSectionProps extends Pick<
   resolvedDefaultButtonText?: string;
   handleButtonClick: (value: string) => void;
   inputValue: string;
-  handleInputChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => void;
+  onValueChange: (value: string) => void;
   handleSendClick: () => void;
   onAcceptPlaceholder: (value: string) => void;
 }
@@ -184,11 +192,13 @@ const SingleSelectSection = ({
   resolvedDefaultButtonText,
   handleButtonClick,
   inputValue,
-  handleInputChange,
+  onValueChange,
   handleSendClick,
   onAcceptPlaceholder,
   showImageInput,
   imageInput,
+  renderInputActions,
+  inputKey,
 }: SingleSelectSectionProps) => (
   <span className="single-select-container inline-flex w-full flex-col">
     <span className="flex flex-wrap gap-y-[9px] gap-x-2">
@@ -217,6 +227,8 @@ const SingleSelectSection = ({
     {node.properties?.placeholder && (
       <span className="mt-[9px] mb-1">
         <MarkdownFlowInput
+          renderInputActions={renderInputActions}
+          inputKey={inputKey}
           showImageInput={showImageInput}
           imageInput={imageInput}
           dir={dir}
@@ -225,7 +237,7 @@ const SingleSelectSection = ({
           locale={locale}
           placeholder={node.properties.placeholder}
           value={inputValue}
-          onChange={handleInputChange}
+          onValueChange={onValueChange}
           onSend={handleSendClick}
           onAcceptPlaceholder={onAcceptPlaceholder}
           title={node.properties.placeholder}
@@ -238,15 +250,16 @@ const SingleSelectSection = ({
 // Pure input
 interface InputSectionProps extends Pick<
   CustomVariableProps,
-  "showImageInput" | "imageInput"
+  "showImageInput" | "imageInput" | "renderInputActions"
 > {
+  inputKey?: string;
   dir?: CustomVariableProps["dir"];
   lang?: string;
   readonly?: boolean;
   locale?: MarkdownFlowLocale;
   placeholder?: string;
   value: string;
-  onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => void;
+  onValueChange: (value: string) => void;
   onSend: () => void;
   onAcceptPlaceholder: (value: string) => void;
 }
@@ -258,11 +271,13 @@ const InputSection = ({
   locale,
   placeholder,
   value,
-  onChange,
+  onValueChange,
   onSend,
   onAcceptPlaceholder,
   showImageInput,
   imageInput,
+  renderInputActions,
+  inputKey,
 }: InputSectionProps) => {
   if (!placeholder) {
     return null;
@@ -270,6 +285,8 @@ const InputSection = ({
 
   return (
     <MarkdownFlowInput
+      renderInputActions={renderInputActions}
+      inputKey={inputKey}
       showImageInput={showImageInput}
       imageInput={imageInput}
       dir={dir}
@@ -278,7 +295,7 @@ const InputSection = ({
       locale={locale}
       placeholder={placeholder}
       value={value}
-      onChange={onChange}
+      onValueChange={onValueChange}
       onSend={onSend}
       onAcceptPlaceholder={onAcceptPlaceholder}
       title={placeholder}
@@ -302,6 +319,7 @@ const CustomButtonInputVariable = ({
   onPlaceholderAccepted,
   showImageInput,
   imageInput,
+  renderInputActions,
 }: CustomVariableProps) => {
   const localeTexts = getContentRenderLocaleTexts(locale);
   const resolvedConfirmButtonText =
@@ -399,9 +417,9 @@ const CustomButtonInputVariable = ({
     send(param);
   };
 
-  const handleInputChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
-    setInputValue(e.target.value);
-  };
+  const inputKey = renderInputActions
+    ? JSON.stringify([interactionDefinitionKey, selectedValues])
+    : undefined;
   const handleAcceptPlaceholder = (value: string) => {
     setInputValue(value);
     // Observer failures must never prevent editing or submitting an answer.
@@ -480,7 +498,9 @@ const CustomButtonInputVariable = ({
           inputValue={inputValue}
           confirmButtonText={resolvedConfirmButtonText}
           handleCheckboxChange={handleCheckboxChange}
-          handleInputChange={handleInputChange}
+          renderInputActions={renderInputActions}
+          inputKey={inputKey}
+          onValueChange={setInputValue}
           handleKeyDown={handleKeyDown}
           handleConfirmClick={handleConfirmClick}
         />
@@ -498,7 +518,9 @@ const CustomButtonInputVariable = ({
           resolvedDefaultButtonText={resolvedDefaultButtonText}
           handleButtonClick={handleButtonClick}
           inputValue={inputValue}
-          handleInputChange={handleInputChange}
+          renderInputActions={renderInputActions}
+          inputKey={inputKey}
+          onValueChange={setInputValue}
           handleSendClick={handleSendClick}
           onAcceptPlaceholder={handleAcceptPlaceholder}
         />
@@ -514,7 +536,9 @@ const CustomButtonInputVariable = ({
           locale={locale}
           placeholder={node.properties.placeholder}
           value={inputValue}
-          onChange={handleInputChange}
+          renderInputActions={renderInputActions}
+          inputKey={inputKey}
+          onValueChange={setInputValue}
           onSend={handleSendClick}
           onAcceptPlaceholder={handleAcceptPlaceholder}
         />

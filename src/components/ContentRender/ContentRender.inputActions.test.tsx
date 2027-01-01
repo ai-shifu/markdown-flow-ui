@@ -230,3 +230,33 @@ it.each(["\r\n", "\r"])(
     expect(onSend).not.toHaveBeenCalled();
   }
 );
+
+it("accepts only one change to a draft before React commits it", () => {
+  const results: boolean[] = [];
+  const onSend = vi.fn();
+  render(
+    <ContentRender
+      content="?[...Describe]"
+      onSend={onSend}
+      renderInputActions={({ insertText }) => (
+        <button
+          type="button"
+          onClick={() => {
+            results.push(insertText("first"), insertText("second"));
+          }}
+        >
+          Insert twice
+        </button>
+      )}
+    />
+  );
+  const field = screen.getByRole("textbox") as HTMLTextAreaElement;
+  const button = screen.getByText("Insert twice");
+  fireEvent.click(button);
+  expect(results).toEqual([true, false]);
+  expect(field.value).toBe("first");
+  fireEvent.click(button);
+  expect(results).toEqual([true, false, true, false]);
+  expect(field.value).toBe("firstfirst");
+  expect(onSend).not.toHaveBeenCalled();
+});

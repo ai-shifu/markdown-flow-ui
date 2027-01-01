@@ -53,12 +53,14 @@ export function DraftTextarea({
     draft: typeof draft;
     update: (value: string) => void;
   } | null>(null);
-  const caret = React.useRef<{ value: string; position: number } | null>(null);
+  const pendingCaret = React.useRef<{ value: string; position: number } | null>(
+    null
+  );
 
   React.useLayoutEffect(() => {
     current.current = enabled ? { draft, update: onValueChange } : null;
-    const pending = caret.current;
-    caret.current = null;
+    const pending = pendingCaret.current;
+    pendingCaret.current = null;
     if (pending && pending.value === value) {
       field.current?.resizableTextArea.textArea.setSelectionRange(
         pending.position,
@@ -68,7 +70,7 @@ export function DraftTextarea({
     return () => {
       current.current = null;
     };
-  }, [draft, value, enabled, onValueChange]);
+  });
 
   function insertText(text: string) {
     const input = field.current?.resizableTextArea.textArea;
@@ -76,6 +78,8 @@ export function DraftTextarea({
     const previous = value?.replace(/\r\n?/g, "\n");
     if (
       current.current?.draft !== draft ||
+      // Another action already queued an edit against this controlled value.
+      pendingCaret.current !== null ||
       !input?.isConnected ||
       input.disabled ||
       input.readOnly ||
@@ -95,7 +99,7 @@ export function DraftTextarea({
     if (next === previous) {
       input.setSelectionRange(position, position);
     } else {
-      caret.current = { value: next, position };
+      pendingCaret.current = { value: next, position };
       current.current.update(next);
     }
     return true;

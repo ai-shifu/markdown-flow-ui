@@ -481,8 +481,10 @@ does not trigger `beforeSend` or `onSend`.
 
 For asynchronous work, keep the `insertText` callback from the start of that
 operation. A false result means the edit was rejected. Discard it instead of
-retrying on another field. An edit, choice or attachment change, upload,
-replacement or unmount invalidates outstanding callbacks. Use a unique
+retrying on another field. Wait for the updated draft before inserting again.
+A second edit in the same batch returns false. Editing the text, changing
+choices or attachments, uploading, switching drafts or unmounting the input
+invalidates outstanding callbacks. Use a unique
 `inputKey` per list item for repeated prompts, or a React `key` on a standalone
 `ContentRender` when changing questions. A list item can override the shared
 renderer. Finished list items, read-only fields and choices without a text

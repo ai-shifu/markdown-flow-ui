@@ -1,6 +1,20 @@
 # Changelog
 
-## 0.3.17 - Unreleased
+## 0.3.18 - Unreleased
+
+### Added
+
+- Allow hosts to add editing actions to text inputs in lessons and slides.
+  Learners can insert text at the caret or replace a selection, review the
+  draft and submit it themselves. Late results are discarded when the
+  draft or question changes.
+
+### Security
+
+- Update development dependencies and both lockfiles to resolve npm and
+  pnpm audit findings.
+
+## 0.3.17 - 2026-12-29
 
 ### Added
 

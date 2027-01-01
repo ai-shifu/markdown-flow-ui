@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import React from "react";
-import { expect } from "storybook/test";
+import { expect, userEvent, within } from "storybook/test";
 import { MARKDOWN_FLOW_LOCALES } from "../../lib/locale";
 
 import MarkdownFlowInput from "./MarkdownFlowInput";
@@ -68,7 +68,7 @@ const InteractiveMarkdownFlowInput = ({
       <MarkdownFlowInput
         {...args}
         value={value}
-        onChange={(event) => setValue(event.target.value)}
+        onValueChange={setValue}
         onSend={() => {
           console.log("Send clicked with value:", value);
           setValue("");
@@ -82,6 +82,29 @@ export const Default: Story = {
   render: (args) => (
     <InteractiveMarkdownFlowInput {...args} initialValue="Hello Shifu" />
   ),
+};
+
+export const InputActions: Story = {
+  args: {
+    renderInputActions: ({ disabled, insertText }) => (
+      <button
+        type="button"
+        disabled={disabled}
+        onClick={() => insertText("draft")}
+      >
+        Insert draft
+      </button>
+    ),
+  },
+  render: (args) => <InteractiveMarkdownFlowInput {...args} initialValue="" />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const field = await canvas.findByRole("textbox");
+    await userEvent.click(canvas.getByRole("button", { name: "Insert draft" }));
+    await expect(field).toHaveValue("draft");
+    await userEvent.type(field, " updated");
+    await expect(field).toHaveValue("draft updated");
+  },
 };
 
 export const WideContainer: Story = {

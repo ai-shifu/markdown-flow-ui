@@ -1,3 +1,4 @@
+import type { RenderInputActions } from "./InputActions";
 import type { ImageInputOptions } from "./ImageInputGroup";
 import { trimVariablePadding } from "remark-flow";
 import React, { useEffect, useMemo, useRef, useState } from "react";
@@ -85,6 +86,8 @@ export interface ContentRenderProps {
   showImageInput?: boolean;
   /** Host-controlled uploads and image presentation. */
   imageInput?: ImageInputOptions;
+  /** Optional actions inside each editable text input. */
+  renderInputActions?: RenderInputActions;
   content: string;
   contentType?: string;
   /** Locale used for built-in UI text when a more specific text prop is not provided. */
@@ -292,6 +295,8 @@ type CustomComponents = ComponentsWithCustomVariable & {
 type MarkdownComponentRuntimeValues = {
   showImageInput?: boolean;
   imageInput?: ImageInputOptions;
+  /** Optional actions inside each editable text input. */
+  renderInputActions?: RenderInputActions;
   onPlaceholderAccepted?: () => void;
   direction?: ContentRenderProps["dir"];
   language?: string;
@@ -654,6 +659,7 @@ const ContentRender: React.FC<ContentRenderProps> = ({
   readonly = false,
   showImageInput = false,
   imageInput,
+  renderInputActions,
   confirmButtonText,
   copyButtonText,
   copiedButtonText,
@@ -1205,6 +1211,7 @@ const ContentRender: React.FC<ContentRenderProps> = ({
   const componentRuntimeValuesRef = useRef<MarkdownComponentRuntimeValues>({
     showImageInput,
     imageInput: resolvedImageInput,
+    renderInputActions,
     onPlaceholderAccepted,
     direction,
     language,
@@ -1227,6 +1234,7 @@ const ContentRender: React.FC<ContentRenderProps> = ({
   componentRuntimeValuesRef.current = {
     showImageInput,
     imageInput: resolvedImageInput,
+    renderInputActions,
     onPlaceholderAccepted,
     direction,
     language,
@@ -1271,6 +1279,9 @@ const ContentRender: React.FC<ContentRenderProps> = ({
           {...props}
           showImageInput={componentRuntimeValuesRef.current.showImageInput}
           imageInput={componentRuntimeValuesRef.current.imageInput}
+          renderInputActions={
+            componentRuntimeValuesRef.current.renderInputActions
+          }
           readonly={componentRuntimeValuesRef.current.readonly}
           defaultButtonText={
             componentRuntimeValuesRef.current.resolvedDefaultButtonText

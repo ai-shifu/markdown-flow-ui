@@ -71,6 +71,33 @@ export const TabPlaceholderCompletion: Story = {
   },
 };
 
+export const InputActions: Story = {
+  args: {
+    ...TabPlaceholderCompletion.args,
+    renderInputActions: ({ disabled, insertText }) => (
+      <button
+        type="button"
+        disabled={disabled}
+        onClick={() => insertText("draft")}
+      >
+        Insert draft
+      </button>
+    ),
+  },
+  render: TabPlaceholderCompletion.render,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const field = await canvas.findByRole("textbox");
+    await userEvent.click(canvas.getByRole("button", { name: "Insert draft" }));
+    await expect(field).toHaveValue("draft");
+    const count = canvas.getByTestId("slide-submission-count");
+    await expect(count).toHaveTextContent("0");
+    await userEvent.click(field);
+    await userEvent.keyboard(" updated{Enter}");
+    await expect(count).toHaveTextContent("1");
+  },
+};
+
 export const TabPlaceholderPlayground: Story = {
   name: "Tab 填充体验",
   args: TabPlaceholderCompletion.args,

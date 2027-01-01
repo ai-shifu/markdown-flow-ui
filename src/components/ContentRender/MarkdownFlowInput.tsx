@@ -3,10 +3,7 @@ import React from "react";
 import sendIconDisable from "@/assets/icons/send_disable.svg";
 import sendIconEnable from "@/assets/icons/send_enable.svg";
 
-import {
-  InputGroupButton,
-  InputGroupTextarea,
-} from "../ui/inputGroup/input-group";
+import { InputGroupButton } from "../ui/inputGroup/input-group";
 import {
   getMarkdownFlowDirection,
   getMarkdownFlowLanguage,
@@ -14,6 +11,7 @@ import {
 } from "../../lib/locale";
 import { getContentRenderLocaleTexts } from "./contentRenderI18n";
 import { acceptPlaceholder } from "./utils/accept-placeholder";
+import { DraftTextarea, type RenderInputActions } from "./InputActions";
 import { ImageInputGroup, type ImageInputOptions } from "./ImageInputGroup";
 
 type MarkdownFlowInputSendShortcut = "enter" | "none";
@@ -23,6 +21,12 @@ interface MarkdownFlowInputProps {
   showImageInput?: boolean;
   /** Host-controlled image upload state and callbacks. */
   imageInput?: ImageInputOptions;
+  /** Render actions for a controlled value with onValueChange. */
+  renderInputActions?: RenderInputActions;
+  /** Receive edits from typing and input actions, without submitting. */
+  onValueChange?: (value: string) => void;
+  /** Change when switching drafts with otherwise identical text. */
+  inputKey?: string;
   /** Overrides locale-derived input direction. */
   dir?: React.HTMLAttributes<HTMLDivElement>["dir"];
   disabled?: boolean;
@@ -68,6 +72,9 @@ const MarkdownFlowInput: React.FC<MarkdownFlowInputProps> = ({
   textareaClassName,
   showImageInput = false,
   imageInput,
+  renderInputActions,
+  onValueChange,
+  inputKey,
 }) => {
   const localeTexts = getContentRenderLocaleTexts(locale);
   const resolvedSendButtonLabel =
@@ -105,7 +112,11 @@ const MarkdownFlowInput: React.FC<MarkdownFlowInputProps> = ({
       data-disabled={disabled}
       className={`input-container bg-white border-[#e5e5e5] shadow-[0_1px_2px_rgba(0,0,0,0.05)] ${className || ""}`}
     >
-      <InputGroupTextarea
+      <DraftTextarea
+        onValueChange={onValueChange}
+        renderInputActions={renderInputActions}
+        actionKey={inputKey}
+        imageInput={imageInput}
         disabled={disabled}
         placeholder={placeholder}
         value={value}

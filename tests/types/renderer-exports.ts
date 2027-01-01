@@ -8,6 +8,8 @@ import type {
   ContentRenderTypewriterPacing,
   ContentRenderTypewriterState,
   ContentRenderProps,
+  InputActionProps,
+  RenderInputActions,
   MarkdownFlowInputProps,
   MarkdownFlowProps,
   InteractionDefaultValueOptions,
@@ -35,16 +37,33 @@ void onSendContentParams;
 void renderSegment;
 void interactionDefaultValueOptions;
 void sendShortcut;
+const renderInputActions: RenderInputActions = ({
+  disabled,
+  insertText,
+}: InputActionProps) => {
+  if (!disabled) {
+    const insert: (text: string) => boolean = insertText;
+    void insert;
+  }
+  return null;
+};
 const completionInput: MarkdownFlowInputProps = {
+  value: "",
+  onValueChange: (value: string) => {
+    void value;
+  },
+  renderInputActions,
   onAcceptPlaceholder: (value: string) => {
     void value;
   },
 };
 const completionRenderer: ContentRenderProps = {
+  renderInputActions,
   content: "?[...Answer]",
   onPlaceholderAccepted: () => {},
 };
 const completionFlow: MarkdownFlowProps = {
+  renderInputActions,
   onPlaceholderAccepted: () => {},
 };
 void completionInput;

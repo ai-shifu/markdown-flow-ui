@@ -208,3 +208,25 @@ it("uses the current controlled callback and hides actions for disabled or event
   rerender(view());
   expect(screen.queryByText("Insert")).toBeNull();
 });
+
+it.each(["\r\n", "\r"])(
+  "uses textarea offsets in a saved draft with %j line breaks",
+  (lineBreak) => {
+    const onSend = vi.fn();
+    render(
+      <ContentRender
+        content="?[...Describe]"
+        defaultInputText={"first" + lineBreak + "old end"}
+        renderInputActions={actions}
+        onSend={onSend}
+      />
+    );
+    const field = screen.getByRole("textbox") as HTMLTextAreaElement;
+    expect(field.value).toBe("first\nold end");
+    field.setSelectionRange(6, 9);
+    fireEvent.click(screen.getByText("Insert"));
+    expect(field.value).toBe("first\nnew end");
+    expect([field.selectionStart, field.selectionEnd]).toEqual([9, 9]);
+    expect(onSend).not.toHaveBeenCalled();
+  }
+);

@@ -72,23 +72,27 @@ export function DraftTextarea({
 
   function insertText(text: string) {
     const input = field.current?.resizableTextArea.textArea;
+    // Textarea selection offsets count each line break as a single LF.
+    const previous = value?.replace(/\r\n?/g, "\n");
     if (
       current.current?.draft !== draft ||
       !input?.isConnected ||
       input.disabled ||
       input.readOnly ||
       uploading ||
-      value === undefined ||
-      input.value !== value ||
+      previous === undefined ||
+      input.value !== previous ||
       !text
     )
       return false;
     const start = input.selectionStart;
     const replacement = text.replace(/\r\n?/g, "\n");
     const next =
-      value.slice(0, start) + replacement + value.slice(input.selectionEnd);
+      previous.slice(0, start) +
+      replacement +
+      previous.slice(input.selectionEnd);
     const position = start + replacement.length;
-    if (next === value) {
+    if (next === previous) {
       input.setSelectionRange(position, position);
     } else {
       caret.current = { value: next, position };

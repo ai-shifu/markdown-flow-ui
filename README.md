@@ -306,7 +306,8 @@ Use the Node.js version pinned in `.nvmrc` for development and CI.
 Run `npm test` for unit tests and `npm run test:package` for distribution checks.
 The package check rebuilds the library before testing both exported stylesheets,
 scroll-control visibility and accessibility rules, and bundled math fonts.
-CI runs both commands alongside the Storybook browser tests.
+Run `npm run build-storybook` to build the static site in `storybook-static/`.
+CI runs these commands alongside the Storybook browser tests.
 
 ## 🌐 MarkdownFlow Ecosystem
 

@@ -293,7 +293,12 @@ it("reads and restores a draft selection without moving focus or submitting", ()
   button.focus();
   field.setSelectionRange(2, 9, "backward");
   const saved = edit.getSelection?.();
-  expect(saved).toEqual({ start: 2, end: 9, direction: "backward" });
+  expect(saved).toEqual({
+    start: 2,
+    end: 9,
+    direction: "backward",
+    focused: false,
+  });
   const original = edit;
   field.setSelectionRange(0, 0);
   rerender(view(value));
@@ -307,6 +312,8 @@ it("reads and restores a draft selection without moving focus or submitting", ()
     field.selectionDirection,
   ]).toEqual([2, 9, "backward"]);
   expect(document.activeElement).toBe(button);
+  field.focus();
+  expect(original.getSelection?.()?.focused).toBe(true);
   expect(onValueChange).not.toHaveBeenCalled();
   expect(onSend).not.toHaveBeenCalled();
   rerender(view("different"));

@@ -481,9 +481,11 @@ does not trigger `beforeSend` or `onSend`.
 
 The renderer supplies three optional extensions for asynchronous actions.
 Older hosts can keep passing the original props.
-`getSelection()` returns `{ start, end, direction }` or `null` when the
+`getSelection()` returns `{ start, end, direction, focused }` or `null` when the
 action is stale or unavailable. `setSelection({ start, end, direction? })`
 returns false for a stale action or invalid offsets. It preserves focus.
+Check `focused` before restoring a selection after an asynchronous action
+so a learner who returned to the input keeps their new caret.
 Offsets count UTF-16 code units after normalizing line breaks to LF.
 
 Use `draftRevision` as a React effect dependency to cancel pending work when

@@ -106,7 +106,8 @@ export const InputActions: Story = {
           disabled={disabled || !value}
           onClick={() => {
             const range = getSelection?.();
-            if (range) setSelection?.({ start: 0, end: range.end });
+            if (range && !range.focused)
+              setSelection?.({ start: 0, end: range.end });
           }}
         >
           Select to start

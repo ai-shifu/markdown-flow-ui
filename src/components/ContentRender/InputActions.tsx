@@ -8,6 +8,8 @@ export interface InputSelection {
   start: number;
   end: number;
   direction?: "forward" | "backward" | "none";
+  /** Read by getSelection. Setting a range never changes focus. */
+  readonly focused?: boolean;
 }
 
 /** Actions edit the current input only. Submission stays with the composer. */
@@ -107,6 +109,7 @@ export function DraftTextarea({
       start: input.selectionStart,
       end: input.selectionEnd,
       direction: input.selectionDirection,
+      focused: input.matches(":focus"),
     };
   }
 

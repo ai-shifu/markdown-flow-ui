@@ -53,7 +53,6 @@ export function DraftTextarea({
   imageInput,
   ...props
 }: DraftTextareaProps) {
-  const field = React.useRef<TextAreaRef>(null);
   const enabled =
     !!renderInputActions &&
     !!onValueChange &&
@@ -69,40 +68,39 @@ export function DraftTextarea({
   );
   const current = React.useRef<{
     draft: typeof draft;
+    input: HTMLTextAreaElement;
     update: (value: string) => void;
   } | null>(null);
   const pendingCaret = React.useRef<{ value: string; position: number } | null>(
     null
   );
 
-  React.useLayoutEffect(() => {
-    current.current = enabled ? { draft, update: onValueChange } : null;
+  // The field commits before its action siblings run their layout effects.
+  function bindField(field: TextAreaRef | null) {
+    const input = field?.resizableTextArea?.textArea;
+    current.current =
+      enabled && input ? { draft, input, update: onValueChange } : null;
+    if (!input) return;
     const pending = pendingCaret.current;
     pendingCaret.current = null;
     if (pending && pending.value === value) {
-      field.current?.resizableTextArea.textArea.setSelectionRange(
-        pending.position,
-        pending.position
-      );
+      input.setSelectionRange(pending.position, pending.position);
     }
-    return () => {
-      current.current = null;
-    };
-  });
+  }
 
   function editable() {
-    const input = field.current?.resizableTextArea.textArea;
+    const target = current.current;
     if (
-      current.current?.draft !== draft ||
+      target?.draft !== draft ||
       pendingCaret.current !== null ||
-      !input?.isConnected ||
-      input.disabled ||
-      input.readOnly ||
+      !target.input.isConnected ||
+      target.input.disabled ||
+      target.input.readOnly ||
       uploading ||
-      input.value !== value?.replace(/\r\n?/g, "\n")
+      target.input.value !== value?.replace(/\r\n?/g, "\n")
     )
       return null;
-    return { input, update: current.current.update };
+    return target;
   }
 
   function getSelection(): InputSelection | null {
@@ -156,7 +154,7 @@ export function DraftTextarea({
     <>
       <InputGroupTextarea
         {...props}
-        ref={field}
+        ref={bindField}
         value={value}
         onChange={
           onValueChange

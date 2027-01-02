@@ -344,3 +344,31 @@ it("keeps selection changes scoped to the active draft", () => {
   expect(edit.getSelection?.()).toBeNull();
   expect(edit.setSelection?.({ start: 0, end: 1 })).toBe(false);
 });
+
+it("exposes the committed caret to action layout effects before paint", () => {
+  const observed: Array<number | undefined> = [];
+  function Action(props: InputActionProps) {
+    React.useLayoutEffect(() => {
+      observed.push(props.getSelection?.()?.start);
+      props.setSelection?.({ start: 1, end: 3 });
+    }, [props]);
+    return actions(props);
+  }
+  function Host() {
+    const [value, setValue] = React.useState("abcdef");
+    return (
+      <MarkdownFlowInput
+        value={value}
+        onValueChange={setValue}
+        renderInputActions={(props) => <Action {...props} />}
+      />
+    );
+  }
+  render(<Host />);
+  const field = screen.getByRole("textbox") as HTMLTextAreaElement;
+  expect([field.selectionStart, field.selectionEnd]).toEqual([1, 3]);
+  fireEvent.click(screen.getByText("Insert"));
+  expect(field.value).toBe("anewdef");
+  expect(observed.at(-1)).toBe(4);
+  expect([field.selectionStart, field.selectionEnd]).toEqual([1, 3]);
+});

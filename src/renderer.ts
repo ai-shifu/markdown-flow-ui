@@ -117,5 +117,6 @@ export type { ImageInputOptions } from "./components/ContentRender/ImageInputGro
 
 export type {
   InputActionProps,
+  InputSelection,
   RenderInputActions,
 } from "./components/ContentRender/InputActions";

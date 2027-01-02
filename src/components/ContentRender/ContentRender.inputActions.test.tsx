@@ -110,13 +110,19 @@ it("rejects late edits after typing, choice changes, upload, question replacemen
   const field = screen.getByRole("textbox") as HTMLTextAreaElement;
   const original = current;
   fireEvent.change(field, { target: { value: "draft" } });
+  expect(original.getSelection?.()).toBeNull();
   expect(original.insertText("late")).toBe(false);
   const beforeChoice = current;
   fireEvent.click(screen.getByRole("checkbox", { name: "A" }));
+  expect(current.draftRevision).not.toBe(beforeChoice.draftRevision);
+  expect(beforeChoice.getSelection?.()).toBeNull();
+  expect(beforeChoice.setSelection?.({ start: 0, end: 1 })).toBe(false);
   expect(beforeChoice.insertText("late")).toBe(false);
   const beforeUpload = current;
   rerender(view(undefined, true));
   expect(current.disabled).toBe(true);
+  expect(current.getSelection?.()).toBeNull();
+  expect(current.setSelection?.({ start: 0, end: 1 })).toBe(false);
   expect(current.insertText("late")).toBe(false);
   expect(beforeUpload.insertText("late")).toBe(false);
   expect(field.value).toBe("draft");
@@ -127,6 +133,8 @@ it("rejects late edits after typing, choice changes, upload, question replacemen
   expect((screen.getByRole("textbox") as HTMLTextAreaElement).value).toBe("");
   const last = current;
   unmount();
+  expect(last.getSelection?.()).toBeNull();
+  expect(last.setSelection?.({ start: 0, end: 0 })).toBe(false);
   expect(last.insertText("late")).toBe(false);
 });
 
@@ -176,6 +184,8 @@ it("invalidates an edit when an identical question is replaced or an attachment 
   expect(pending.insertText("late")).toBe(false);
   const empty = edit;
   rerender(view("two", ["/added.png"]));
+  expect(edit.draftRevision).not.toBe(empty.draftRevision);
+  expect(empty.getSelection?.()).toBeNull();
   expect(empty.insertText("late")).toBe(false);
   expect(edit.value).toBe("");
 });
@@ -259,4 +269,106 @@ it("accepts only one change to a draft before React commits it", () => {
   expect(results).toEqual([true, false, true, false]);
   expect(field.value).toBe("firstfirst");
   expect(onSend).not.toHaveBeenCalled();
+});
+
+it("reads and restores a draft selection without moving focus or submitting", () => {
+  const onValueChange = vi.fn();
+  const onSend = vi.fn();
+  let edit!: InputActionProps;
+  const view = (value: string) => (
+    <MarkdownFlowInput
+      value={value}
+      onValueChange={onValueChange}
+      onSend={onSend}
+      renderInputActions={(props) => {
+        edit = props;
+        return actions(props);
+      }}
+    />
+  );
+  const value = "a\r\nexample";
+  const { rerender } = render(view(value));
+  const field = screen.getByRole("textbox") as HTMLTextAreaElement;
+  const button = screen.getByText("Insert");
+  button.focus();
+  field.setSelectionRange(2, 9, "backward");
+  const saved = edit.getSelection?.();
+  expect(saved).toEqual({
+    start: 2,
+    end: 9,
+    direction: "backward",
+    focused: false,
+  });
+  const original = edit;
+  field.setSelectionRange(0, 0);
+  rerender(view(value));
+  expect(typeof original.draftRevision).toBe("symbol");
+  expect(edit.draftRevision).toBe(original.draftRevision);
+  expect(original.getSelection?.()?.start).toBe(0);
+  expect(original.setSelection?.(saved!)).toBe(true);
+  expect([
+    field.selectionStart,
+    field.selectionEnd,
+    field.selectionDirection,
+  ]).toEqual([2, 9, "backward"]);
+  expect(document.activeElement).toBe(button);
+  field.focus();
+  expect(original.getSelection?.()?.focused).toBe(true);
+  expect(onValueChange).not.toHaveBeenCalled();
+  expect(onSend).not.toHaveBeenCalled();
+  rerender(view("different"));
+  rerender(view(value));
+  expect(edit.draftRevision).not.toBe(original.draftRevision);
+  expect(original.setSelection?.(saved!)).toBe(false);
+  expect(original.getSelection?.()).toBeNull();
+});
+
+it("keeps selection changes scoped to the active draft", () => {
+  let edit!: InputActionProps;
+  render(
+    <MarkdownFlowInput
+      value="word"
+      onValueChange={vi.fn()}
+      renderInputActions={(props) => {
+        edit = props;
+        return actions(props);
+      }}
+    />
+  );
+  expect(edit.setSelection?.({ start: 2, end: 2 })).toBe(true);
+  expect(edit.setSelection?.({ start: -1, end: 0 })).toBe(false);
+  expect(edit.setSelection?.({ start: 3, end: 1 })).toBe(false);
+  expect(edit.setSelection?.({ start: 0, end: 5 })).toBe(false);
+  expect(edit.getSelection?.()).toMatchObject({ start: 2, end: 2 });
+  expect(edit.insertText("X")).toBe(true);
+  expect(edit.getSelection?.()).toBeNull();
+  expect(edit.setSelection?.({ start: 0, end: 1 })).toBe(false);
+});
+
+it("exposes the committed caret to action layout effects before paint", () => {
+  const observed: Array<number | undefined> = [];
+  function Action(props: InputActionProps) {
+    React.useLayoutEffect(() => {
+      observed.push(props.getSelection?.()?.start);
+      props.setSelection?.({ start: 1, end: 3 });
+    }, [props]);
+    return actions(props);
+  }
+  function Host() {
+    const [value, setValue] = React.useState("abcdef");
+    return (
+      <MarkdownFlowInput
+        value={value}
+        onValueChange={setValue}
+        renderInputActions={(props) => <Action {...props} />}
+      />
+    );
+  }
+  render(<Host />);
+  const field = screen.getByRole("textbox") as HTMLTextAreaElement;
+  expect([field.selectionStart, field.selectionEnd]).toEqual([1, 3]);
+  fireEvent.click(screen.getByText("Insert"));
+  expect(field.value).toBe("anewdef");
+  expect(observed.at(-1)).toBe(4);
+  expect([field.selectionStart, field.selectionEnd]).toEqual([1, 3]);
 });

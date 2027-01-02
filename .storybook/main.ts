@@ -1,5 +1,5 @@
 import type { StorybookConfig } from "@storybook/nextjs-vite";
-import { resolve } from "path";
+import { resolve } from "node:path";
 
 const config: StorybookConfig = {
   stories: ["../src/**/*.mdx", "../src/**/*.stories.@(js|jsx|mjs|ts|tsx)"],
@@ -11,28 +11,13 @@ const config: StorybookConfig = {
   ],
   framework: {
     name: "@storybook/nextjs-vite",
-    options: {},
+    options: {
+      // The root Vite config generates type declarations for the npm package.
+      builder: {
+        viteConfigPath: resolve(import.meta.dirname, "vite.config.ts"),
+      },
+    },
   },
   staticDirs: ["../public"],
-  viteFinal: async (config) => {
-    const aliasEntry = {
-      find: "@",
-      replacement: resolve(import.meta.dirname, "../src"),
-    };
-
-    if (Array.isArray(config.resolve?.alias)) {
-      config.resolve.alias = [...config.resolve.alias, aliasEntry];
-    } else {
-      config.resolve = {
-        ...(config.resolve ?? {}),
-        alias: {
-          ...(config.resolve?.alias ?? {}),
-          "@": aliasEntry.replacement,
-        },
-      };
-    }
-
-    return config;
-  },
 };
 export default config;

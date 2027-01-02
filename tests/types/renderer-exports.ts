@@ -9,6 +9,7 @@ import type {
   ContentRenderTypewriterState,
   ContentRenderProps,
   InputActionProps,
+  InputSelection,
   RenderInputActions,
   MarkdownFlowInputProps,
   MarkdownFlowProps,
@@ -40,13 +41,23 @@ void sendShortcut;
 const renderInputActions: RenderInputActions = ({
   disabled,
   insertText,
+  getSelection,
+  setSelection,
+  draftRevision,
 }: InputActionProps) => {
   if (!disabled) {
     const insert: (text: string) => boolean = insertText;
     void insert;
+    const selection: InputSelection | null | undefined = getSelection?.();
+    if (selection && draftRevision) {
+      const restored: boolean | undefined = setSelection?.(selection);
+      void restored;
+    }
   }
   return null;
 };
+// Existing hosts can still construct the original action props.
+renderInputActions({ value: "", disabled: false, insertText: () => true });
 const completionInput: MarkdownFlowInputProps = {
   value: "",
   onValueChange: (value: string) => {

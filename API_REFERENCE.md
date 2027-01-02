@@ -479,6 +479,20 @@ selection or writes at the caret. It leaves focus, choices and attachments
 alone. The learner can edit before using the usual submit control. Insertion
 does not trigger `beforeSend` or `onSend`.
 
+The renderer supplies three optional extensions for asynchronous actions.
+Older hosts can keep passing the original props.
+`getSelection()` returns `{ start, end, direction }` or `null` when the
+action is stale or unavailable. `setSelection({ start, end, direction? })`
+returns false for a stale action or invalid offsets. It preserves focus.
+Offsets count UTF-16 code units after normalizing line breaks to LF.
+
+Use `draftRevision` as a React effect dependency to cancel pending work when
+the draft changes, including a change to choices or attachments. This opaque
+symbol stays the same across ordinary rerenders. Moving the caret leaves
+the revision unchanged. If a delayed edit should only replace the original
+selection, compare its start and end with a fresh `getSelection()` before
+calling `insertText`.
+
 For asynchronous work, keep the `insertText` callback from the start of that
 operation. A false result means the edit was rejected. Discard it instead of
 retrying on another field. Wait for the updated draft before inserting again.

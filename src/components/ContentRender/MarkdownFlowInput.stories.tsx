@@ -86,14 +86,32 @@ export const Default: Story = {
 
 export const InputActions: Story = {
   args: {
-    renderInputActions: ({ disabled, insertText }) => (
-      <button
-        type="button"
-        disabled={disabled}
-        onClick={() => insertText("draft")}
-      >
-        Insert draft
-      </button>
+    renderInputActions: ({
+      disabled,
+      insertText,
+      getSelection,
+      setSelection,
+      value,
+    }) => (
+      <>
+        <button
+          type="button"
+          disabled={disabled}
+          onClick={() => insertText("draft")}
+        >
+          Insert draft
+        </button>
+        <button
+          type="button"
+          disabled={disabled || !value}
+          onClick={() => {
+            const range = getSelection?.();
+            if (range) setSelection?.({ start: 0, end: range.end });
+          }}
+        >
+          Select to start
+        </button>
+      </>
     ),
   },
   render: (args) => <InteractiveMarkdownFlowInput {...args} initialValue="" />,
@@ -104,6 +122,11 @@ export const InputActions: Story = {
     await expect(field).toHaveValue("draft");
     await userEvent.type(field, " updated");
     await expect(field).toHaveValue("draft updated");
+    const select = canvas.getByRole("button", { name: "Select to start" });
+    await userEvent.click(select);
+    await expect(select).toHaveFocus();
+    await userEvent.click(canvas.getByRole("button", { name: "Insert draft" }));
+    await expect(field).toHaveValue("draft");
   },
 };
 

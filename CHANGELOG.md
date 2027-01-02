@@ -1,6 +1,14 @@
 # Changelog
 
-## 0.3.18 - Unreleased
+## 0.3.19 - Unreleased
+
+### Added
+
+- Input actions can read and restore a text selection without opening the
+  on-screen keyboard. They can also detect changes to the draft, choices or
+  attachments and cancel pending edits without inspecting the input's HTML.
+
+## 0.3.18 - 2027-01-01
 
 ### Added
 

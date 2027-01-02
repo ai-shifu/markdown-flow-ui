@@ -5,8 +5,11 @@ import { InputGroupTextarea } from "../ui/inputGroup/input-group";
 
 /** UTF-16 offsets into the draft with line endings normalized to LF. */
 export interface InputSelection {
+  /** Inclusive start offset, or the caret position for an empty selection. */
   start: number;
+  /** Exclusive end offset. An empty selection ends where it starts. */
   end: number;
+  /** Direction in which the range was selected, or "none" if unspecified. */
   direction?: "forward" | "backward" | "none";
   /** Read by getSelection. Setting a range never changes focus. */
   readonly focused?: boolean;
